@@ -164,6 +164,27 @@ def test_configure_heals_uniform_http_on_grpc_port_base(monkeypatch):
     )
 
 
+def test_configure_gives_grpc_signals_the_grpc_port_on_portless_base(monkeypatch):
+    # The documented Dash0 base URL carries no port. The gRPC exporter rejects
+    # a target without one, which used to abort the whole configurator (#132).
+    from opentelemetry.exporter.otlp._proto.grpc.trace_exporter import (
+        OTLPSpanExporter,
+    )
+
+    monkeypatch.setenv(
+        DASH0_OTEL_COLLECTOR_BASE_URL, "https://ingress.eu-west-1.aws.dash0.com"
+    )
+    monkeypatch.setenv(OTEL_EXPORTER_OTLP_PROTOCOL, "grpc")
+
+    Dash0Distro().configure()
+
+    grpc_endpoint = "https://ingress.eu-west-1.aws.dash0.com:4317"
+    assert os.environ[OTEL_EXPORTER_OTLP_TRACES_ENDPOINT] == grpc_endpoint
+    assert os.environ[OTEL_EXPORTER_OTLP_METRICS_ENDPOINT] == grpc_endpoint
+    assert os.environ[OTEL_EXPORTER_OTLP_LOGS_ENDPOINT] == grpc_endpoint
+    OTLPSpanExporter().shutdown()
+
+
 def test_configure_leaves_custom_port_untouched(monkeypatch):
     # A non-default port is assumed to serve the requested protocol (e.g. a
     # gateway), so no port rewriting happens even for a mixed protocol.
@@ -374,9 +395,14 @@ def test_load_instrumentor_skips_when_disabled():
             "v1/traces",
             "http://user:secret@collector:4317",
         ),
-        # Custom and absent ports are left alone.
+        # Custom ports are left alone.
         ("http://collector:9999", "grpc", "v1/traces", None),
-        ("http://collector", "grpc", "v1/traces", None),
+        # An absent port stays absent for HTTP but becomes 4317 for gRPC.
+        ("https://collector", "http/protobuf", "v1/traces", None),
+        ("http://collector", "grpc", "v1/traces", "http://collector:4317"),
+        ("https://collector/", "grpc", "v1/traces", "https://collector:4317/"),
+        # A scheme-less host:port already works as a gRPC target; keep it.
+        ("collector:4317", "grpc", "v1/traces", None),
     ],
 )
 def test_per_signal_endpoint_override(base_endpoint, protocol, signal_path, expected):

@@ -126,9 +126,15 @@ def _per_signal_endpoint_override(base_endpoint, protocol, signal_path):
     port is rewritten to this protocol's default so the single Dash0 collector
     base URL still routes every signal correctly. For an HTTP signal the path is
     appended here, because the exporter appends it only to the shared endpoint,
-    not to a per-signal one. A custom or absent port is left untouched (the
-    collector is assumed to serve that protocol there, or the user supplies an
-    explicit per-signal endpoint, which is always honored).
+    not to a per-signal one. A custom port is left untouched (the collector is
+    assumed to serve that protocol there, or the user supplies an explicit
+    per-signal endpoint, which is always honored).
+
+    An absent port is left untouched for HTTP, which then uses the scheme's
+    port, but a gRPC signal gets the gRPC default port: the gRPC exporter
+    needs ``host:port`` and fails the whole configurator without a port, and
+    the scheme's port 443, where ``grpcio`` would connect, is where the Dash0
+    ingress serves OTLP/HTTP, not OTLP/gRPC.
     """
     parsed = urlparse(base_endpoint)
     try:
@@ -138,7 +144,12 @@ def _per_signal_endpoint_override(base_endpoint, protocol, signal_path):
     other_protocol_ports = {
         port for candidate, port in _OTLP_DEFAULT_PORT.items() if candidate != protocol
     }
-    if current_port not in other_protocol_ports:
+    # A scheme-less ``host:port`` parses with no hostname; the exporter already
+    # uses it as given, so only a URL with a host can lack the gRPC port.
+    lacks_grpc_port = (
+        current_port is None and protocol == _GRPC_PROTOCOL and parsed.hostname
+    )
+    if current_port not in other_protocol_ports and not lacks_grpc_port:
         return None
     host = parsed.hostname or ""
     if ":" in host:  # bracket an IPv6 literal so the port stays unambiguous
@@ -227,12 +238,12 @@ class Dash0Distro(BaseDistro):
             if signal_endpoint is not None and endpoint_variable not in environ:
                 environ[endpoint_variable] = signal_endpoint
                 _logger.debug(
-                    "dash0: shared endpoint %r targets the other OTLP transport;"
-                    " derived %s=%s for protocol %r",
+                    "dash0: shared endpoint %r does not address protocol %r;"
+                    " derived %s=%s",
                     base_endpoint,
+                    protocol,
                     endpoint_variable,
                     signal_endpoint,
-                    protocol,
                 )
 
         apply_detected_resource_attributes(__version__)

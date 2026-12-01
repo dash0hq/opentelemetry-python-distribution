@@ -49,6 +49,8 @@ files:
     target: dash0/opentelemetry/distributions/python/resource-detection.md
     title: Resource Detection
     description: Built-in resource detectors for distribution metadata, Kubernetes pod UID, and service name fallback.
+    tags:
+      - python
 
   - source: docs/kubernetes-injection.md
     target: dash0/opentelemetry/distributions/python/kubernetes-injection.md

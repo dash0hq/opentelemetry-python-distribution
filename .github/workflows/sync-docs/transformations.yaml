@@ -78,7 +78,7 @@ coverage:
 
 nav:
   target: dash0/opentelemetry/distributions/python/nav.json
-  order: 66
+  order: 100
   id: opentelemetry-python-distribution
   parentPath: Dash0 Distributions
   title: Python

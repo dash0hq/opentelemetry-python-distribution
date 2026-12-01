@@ -28,14 +28,76 @@ def violations_for_extra(requirements, dependencies=None, closure=None):
     )
 
 
+def violations_for_pinned_extra(dependencies, pinned, closure=None):
+    return policy_violations(
+        {"dependencies": dependencies, "optional-dependencies": {"pinned": pinned}},
+        WORKSPACE,
+        closure or {},
+    )
+
+
 def test_an_exact_pin_satisfies_the_policy():
-    assert violations_for(["psutil == 7.2.2"]) == []
+    assert violations_for(["opentelemetry-api == 1.45.2"]) == []
 
 
 def test_a_range_is_rejected_for_a_name_with_no_exemption():
-    problems = violations_for(["psutil >= 7.2.2"])
+    problems = violations_for(["opentelemetry-api >= 1.45.2"])
     assert len(problems) == 1
     assert "not pinned to an exact version" in problems[0]
+
+
+def test_a_support_library_pinned_in_the_extra_satisfies_the_policy():
+    assert (
+        violations_for_pinned_extra(
+            ["wrapt"], ["wrapt == 1.17.3"], closure={"wrapt": "1.17.3"}
+        )
+        == []
+    )
+
+
+def test_an_exact_pin_on_a_support_library_in_dependencies_is_rejected():
+    # The regression of #150: an application with another wrapt then cannot
+    # install the distribution, or is silently downgraded to this one.
+    problems = violations_for_pinned_extra(
+        ["wrapt == 1.17.3"], ["wrapt == 1.17.3"], closure={"wrapt": "1.17.3"}
+    )
+    assert len(problems) == 1
+    assert "must carry no version here (expected 'wrapt')" in problems[0]
+
+
+def test_a_range_on_a_support_library_in_dependencies_is_rejected():
+    problems = violations_for_pinned_extra(
+        ["wrapt >= 1.0, < 3"], ["wrapt == 1.17.3"], closure={"wrapt": "1.17.3"}
+    )
+    assert len(problems) == 1
+    assert "must carry no version here" in problems[0]
+
+
+def test_a_support_library_missing_from_the_extra_is_rejected():
+    problems = violations_for_pinned_extra(["wrapt"], [], closure={"wrapt": "1.17.3"})
+    assert any("is not pinned in the [pinned] extra" in p for p in problems)
+
+
+def test_a_range_in_the_pinned_extra_is_rejected():
+    problems = violations_for_pinned_extra(["wrapt"], ["wrapt >= 1.17.3"])
+    assert any(
+        p.startswith("[pinned]:") and "not pinned to an exact version" in p
+        for p in problems
+    )
+
+
+def test_a_pin_in_the_extra_must_be_declared_in_dependencies_too():
+    problems = violations_for_pinned_extra([], ["wrapt == 1.17.3"])
+    assert len(problems) == 1
+    assert "not declared without a version in dependencies" in problems[0]
+
+
+def test_a_closure_entry_resolving_away_from_its_extra_pin_is_a_violation():
+    problems = violations_for_pinned_extra(
+        ["wrapt"], ["wrapt == 1.17.3"], closure={"wrapt": "2.5.2"}
+    )
+    assert len(problems) == 1
+    assert "wrapt resolves to 2.5.2" in problems[0]
 
 
 def test_a_workspace_member_needs_no_pin():
@@ -104,7 +166,9 @@ def test_a_range_in_an_extra_for_a_name_with_no_exemption_is_rejected():
 def test_an_extra_re_referencing_a_base_pin_needs_no_pin_of_its_own():
     assert (
         violations_for_extra(
-            ["psutil"], dependencies=["psutil == 7.2.2"], closure={"psutil": "7.2.2"}
+            ["opentelemetry-sdk"],
+            dependencies=["opentelemetry-sdk == 1.45.2"],
+            closure={"opentelemetry-sdk": "1.45.2"},
         )
         == []
     )
@@ -117,6 +181,8 @@ def test_a_closure_entry_missing_from_dependencies_is_a_violation():
 
 
 def test_a_closure_entry_resolving_away_from_its_pin_is_a_violation():
-    problems = violations_for(["psutil == 7.2.1"], {"psutil": "7.2.2"})
+    problems = violations_for(
+        ["opentelemetry-api == 1.45.1"], {"opentelemetry-api": "1.45.2"}
+    )
     assert len(problems) == 1
-    assert "resolves to 7.2.2" in problems[0]
+    assert "resolves to 1.45.2" in problems[0]

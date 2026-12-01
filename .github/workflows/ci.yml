@@ -181,6 +181,20 @@ jobs:
             fi
             echo "$wheel ships $path"
           done
+      - name: Check the distro resolves next to other versions of its support libraries
+        run: |
+          set -euo pipefail
+          # Applications share these libraries with the distribution, so its
+          # published metadata must leave their version to the application
+          # (#150). The 0.4.1 metadata refused every one of these pins.
+          wheel=$(ls dist/dash0_opentelemetry-*.whl)
+          for pin in wrapt==2.5.2 packaging==26.4 asgiref==3.13.0 \
+            typing-extensions==4.15.0; do
+            printf '%s\n%s\n' "$pin" "$wheel" \
+              | uv pip compile --quiet --python-version 3.13 \
+                  --find-links dist - >/dev/null
+            echo "$wheel resolves with $pin"
+          done
       - name: Validate package metadata
         run: |
           set -euo pipefail

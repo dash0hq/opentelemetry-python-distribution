@@ -93,8 +93,9 @@ distribution itself runs.
 ``harness.RunInjected`` builds ``Dockerfile.injected`` and starts the case with
 plain ``python``, with the distribution on ``PYTHONPATH``. That is how the
 dash0-operator runs an application it injected into. The image installs the
-distribution with ``pip install --target /dash0`` and copies
-``sitecustomize.py`` and ``all-dependencies.txt`` to the root of that tree,
+distribution and its ``pinned`` extra with ``pip install --target /dash0``
+and copies ``sitecustomize.py`` and ``all-dependencies.txt`` to the root of
+that tree,
 which are the two copies a consumer makes. The case requirements go into the
 ordinary site-packages instead, so the application's own dependencies sit
 where an application's dependencies really sit.

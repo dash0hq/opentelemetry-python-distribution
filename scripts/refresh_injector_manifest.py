@@ -12,14 +12,16 @@ whose metadata it summarises are. A build then copies one file rather than
 re-deriving it, and every consumer of the distribution gets the same manifest.
 
 The installed tree is built by ``uv pip install --target`` from
-``packages/dash0-opentelemetry``, so it resolves through the workspace and
-reflects the pins in this checkout rather than the last release on PyPI. The
+``packages/dash0-opentelemetry[pinned]``, the way every build of an injected
+tree installs it, so it resolves through the workspace and reflects the pins
+in this checkout rather than the last release on PyPI. The
 install targets Python ``TARGET_PYTHON``, the floor of the distribution's
 ``requires-python``: a dependency a newer interpreter does not need is in the
 tree of an older one, never the other way round.
 
 The result is stable enough to check in. Every version in the tree is pinned
-exactly by ``packages/dash0-opentelemetry/pyproject.toml``, which
+exactly by ``packages/dash0-opentelemetry/pyproject.toml``, in its
+dependencies or in its ``pinned`` extra, which
 ``scripts/check_pinned_dependencies.py`` enforces, so resolution has nothing
 left to decide. Environment markers are carried into the manifest unevaluated,
 so the file does not depend on the interpreter or the platform that generated
@@ -75,7 +77,7 @@ def main() -> int:
                 str(tree),
                 "--python",
                 TARGET_PYTHON,
-                str(DISTRO),
+                f"{DISTRO}[pinned]",
             ],
             check=True,
         )

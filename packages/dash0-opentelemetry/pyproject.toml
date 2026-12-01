@@ -25,6 +25,10 @@ classifiers = [
 # The distribution ships a curated, exactly-pinned set of upstream packages:
 # every release is validated against precisely these versions, and the code
 # assumes them. Bump them together, deliberately, in a dedicated change.
+# The OpenTelemetry packages are pinned here. The support libraries they pull
+# in are pinned in the "pinned" extra instead, which every build of an
+# injected tree installs, so an application installing the distribution keeps
+# its own versions of those libraries.
 dependencies = [
   # --- OpenTelemetry packages ---
   "opentelemetry-api == 1.45.2",
@@ -115,19 +119,33 @@ dependencies = [
 
   # --- Non-OpenTelemetry packages ---
   # The support libraries the OpenTelemetry packages above pull in
-  # transitively, declared here with an exact pin so the full injected tree is
-  # spelled out in this file and no version is left to transitive resolution.
-  # scripts/check_pinned_dependencies.py fails the build when the declared set
-  # drifts from the resolved closure.
-  "asgiref == 3.12.1",
-  "packaging==26.3",
-  "psutil == 7.2.2",
-  "typing-extensions == 4.16.0",
-  "wrapt == 1.17.3",
+  # transitively. They carry no version here: the packages that need them
+  # declare the ranges they support, and an exact pin on libraries this common
+  # made pip and uv refuse, or silently downgrade, an application that has
+  # another version (#150). The validated versions are pinned in the "pinned"
+  # extra below. scripts/check_pinned_dependencies.py fails the build when a
+  # version appears here or when the declared set drifts from the resolved
+  # closure.
+  "asgiref",
+  "packaging",
+  "psutil",
+  "typing-extensions",
+  "wrapt",
 ]
 
 [project.optional-dependencies]
 instruments = ["asyncclick ~= 8.0"]
+# The support-library versions this release is validated against. A build of
+# an injected tree installs dash0-opentelemetry[pinned], so the tree it ships
+# is exactly the one spelled out in this file, with no version left to
+# transitive resolution. Applications installing the distribution leave it out.
+pinned = [
+  "asgiref == 3.12.1",
+  "packaging == 26.3",
+  "psutil == 7.2.2",
+  "typing-extensions == 4.16.0",
+  "wrapt == 1.17.3",
+]
 
 [project.entry-points.opentelemetry_distro]
 dash0 = "dash0.opentelemetry.distro:Dash0Distro"

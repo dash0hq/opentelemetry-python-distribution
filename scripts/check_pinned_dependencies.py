@@ -1,8 +1,19 @@
 """Enforce the distribution's dependency policy (see its README).
 
-The distro ships a curated set of upstream packages, so every dependency in
-``packages/dash0-opentelemetry/pyproject.toml`` must be pinned to an
-exact version (``== X.Y.Z``). Two exemptions:
+The distro ships a curated set of upstream packages, so every OpenTelemetry
+dependency in ``packages/dash0-opentelemetry/pyproject.toml`` must be pinned
+to an exact version (``== X.Y.Z``).
+
+The support libraries those packages pull in (``wrapt``, ``packaging`` and the
+like) are pinned exactly too, but in the ``pinned`` extra rather than in
+``dependencies``, where they must carry no version at all. Applications share
+these libraries with the distribution, and an exact pin in ``dependencies``
+made pip and uv refuse, or silently downgrade, any application with another
+version of one of them (#150). The packages that need them already declare the
+ranges they support. Builds of an injected tree install
+``dash0-opentelemetry[pinned]`` and so still get exactly the validated versions.
+
+Exemptions:
 
 * uv workspace members (the in-repo pyproto packages): their version is fixed
   by the workspace checkout, not by PyPI resolution;
@@ -21,8 +32,9 @@ exact version (``== X.Y.Z``). Two exemptions:
 
 Additionally, the pyproject file must spell out the distro's *entire* installed
 tree: every package the distro pulls in transitively (per ``uv export`` over
-the lock file) must itself appear in ``dependencies`` with an exact pin, so no
-version in the injected tree is left to transitive resolution.
+the lock file) must itself appear with an exact pin, in ``dependencies`` or in
+the ``pinned`` extra, so no version in the injected tree is left to transitive
+resolution.
 
 Runs on Python >= 3.11 (tomllib) with uv on the PATH. Exits non-zero listing
 every violation.
@@ -37,6 +49,13 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
 DISTRO_PYPROJECT = ROOT / "packages" / "dash0-opentelemetry" / "pyproject.toml"
+
+# The extra that pins the support libraries for builds of an injected tree.
+PINNED_EXTRA = "pinned"
+
+# Only these packages are pinned exactly in ``dependencies``; every other
+# package is a support library and is pinned in PINNED_EXTRA instead.
+_PINNED_IN_DEPENDENCIES_PREFIX = "opentelemetry-"
 
 EXEMPT_FROM_EXACT_PIN = {
     "asyncclick": (
@@ -164,8 +183,23 @@ def policy_violations(project, workspace_members, closure):
     the distro produces. An empty list means the policy holds.
     """
     violations = []
+    extras = project.get("optional-dependencies", {})
+
+    pinned_in_extra = {}
+    for requirement in extras.get(PINNED_EXTRA, []):
+        name, specifier = _parse(requirement)
+        if name is None:
+            violations.append(f"[{PINNED_EXTRA}]: cannot parse {requirement!r}")
+        elif _is_exact_pin(specifier):
+            pinned_in_extra[name] = specifier.removeprefix("==").strip()
+        else:
+            violations.append(
+                f"[{PINNED_EXTRA}]: {requirement!r} is not pinned to an exact "
+                f"version (expected '{name} == <version>')"
+            )
 
     pinned_in_base = {}
+    support_libraries = set()
     exempt_from_exact_pin = set()
     for requirement in project.get("dependencies", []):
         name, specifier = _parse(requirement)
@@ -180,6 +214,21 @@ def policy_violations(project, workspace_members, closure):
             )
             if violation is not None:
                 violations.append(violation)
+        elif not name.startswith(_PINNED_IN_DEPENDENCIES_PREFIX):
+            support_libraries.add(name)
+            if specifier:
+                violations.append(
+                    f"dependencies: {requirement!r} is a support library, so it "
+                    f"must carry no version here (expected '{name}'); pin it "
+                    f"in the [{PINNED_EXTRA}] extra instead, so applications "
+                    f"keep their own version of it"
+                )
+            elif name not in pinned_in_extra:
+                violations.append(
+                    f"dependencies: {requirement!r} is not pinned in the "
+                    f"[{PINNED_EXTRA}] extra (expected '{name} == <version>' "
+                    f"there)"
+                )
         elif _is_exact_pin(specifier):
             pinned_in_base[name] = specifier.removeprefix("==").strip()
         else:
@@ -188,7 +237,15 @@ def policy_violations(project, workspace_members, closure):
                 f"version (expected '{name} == <version>')"
             )
 
-    for extra, requirements in project.get("optional-dependencies", {}).items():
+    for name in sorted(set(pinned_in_extra) - support_libraries):
+        violations.append(
+            f"[{PINNED_EXTRA}]: {name} is not declared without a version in "
+            f"dependencies (every package the extra pins must be)"
+        )
+
+    for extra, requirements in extras.items():
+        if extra == PINNED_EXTRA:
+            continue
         for requirement in requirements:
             name, specifier = _parse(requirement)
             if name is None:
@@ -209,18 +266,20 @@ def policy_violations(project, workspace_members, closure):
                     f"version nor covered by an exact pin in dependencies"
                 )
 
+    pinned = {**pinned_in_extra, **pinned_in_base}
     for name, version in sorted(closure.items()):
         if name in exempt_from_exact_pin:
             continue
-        if name not in pinned_in_base:
+        if name not in pinned:
             violations.append(
                 f"closure: {name} == {version} is pulled in transitively but "
-                f"not declared in dependencies (declare it with an exact pin)"
+                f"not declared (declare it without a version in dependencies "
+                f"and with an exact pin in the [{PINNED_EXTRA}] extra)"
             )
-        elif pinned_in_base[name] != version:
+        elif pinned[name] != version:
             violations.append(
-                f"closure: {name} resolves to {version} but dependencies pins "
-                f"{pinned_in_base[name]}"
+                f"closure: {name} resolves to {version} but the pyproject "
+                f"pins {pinned[name]}"
             )
 
     return violations
@@ -242,13 +301,13 @@ def main():
             print(f"  - {violation}")
         print(
             "The distribution ships a curated set of upstream packages; "
-            "pin every dependency exactly (see the package README)."
+            "pin every package of its tree exactly (see the package README)."
         )
         return 1
 
     print(
-        "All distribution dependencies are pinned exactly and the full "
-        "transitive closure is declared."
+        "Every package of the distribution's tree is pinned exactly and the "
+        "full transitive closure is declared."
     )
     return 0
 

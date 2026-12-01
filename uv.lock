@@ -52,7 +52,7 @@ resolution-markers = [
     "python_full_version < '3.11'",
 ]
 dependencies = [
-    { name = "colorama", marker = "python_full_version < '3.11' and sys_platform == 'win32'" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/29/3c/b266df0e8f3af371692d429eee4901d9392a14c864fa658d1cc7a5145881/asyncclick-8.3.0.3.tar.gz", hash = "sha256:2325fa89c13fab81430d4aca8bac17cb191c1b10a7aa7c13a7eea51cab5812c5", size = 288749, upload-time = "2025-10-03T09:03:23.586Z" }
 wheels = [
@@ -69,7 +69,7 @@ resolution-markers = [
     "python_full_version >= '3.11' and python_full_version < '3.13'",
 ]
 dependencies = [
-    { name = "colorama", marker = "python_full_version >= '3.11' and sys_platform == 'win32'" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/fd/b2/2c90a32d9b9cf1a4a90ed39cc1177890d146f3f89ae375b061d72110659a/asyncclick-8.4.2.1.tar.gz", hash = "sha256:8f259376ae8d4fcd91961c8ad3e85e9b63c9cf181a122201c7dfed3d7f6024b8", size = 340830, upload-time = "2026-06-30T12:40:33.842Z" }
 wheels = [
@@ -163,6 +163,13 @@ instruments = [
     { name = "asyncclick", version = "8.3.0.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "asyncclick", version = "8.4.2.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
+pinned = [
+    { name = "asgiref" },
+    { name = "packaging" },
+    { name = "psutil" },
+    { name = "typing-extensions" },
+    { name = "wrapt" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -174,7 +181,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "asgiref", specifier = "==3.12.1" },
+    { name = "asgiref" },
+    { name = "asgiref", marker = "extra == 'pinned'", specifier = "==3.12.1" },
     { name = "asyncclick", marker = "extra == 'instruments'", specifier = "~=8.0" },
     { name = "dash0-opentelemetry-configuration", editable = "packages/dash0-opentelemetry-configuration" },
     { name = "dash0-opentelemetry-exporter-otlp-pyproto-grpc", editable = "packages/dash0-opentelemetry-exporter-otlp-pyproto-grpc" },
@@ -237,13 +245,17 @@ requires-dist = [
     { name = "opentelemetry-semantic-conventions", specifier = "==0.66b2" },
     { name = "opentelemetry-util-genai", specifier = "==0.2b0" },
     { name = "opentelemetry-util-http", specifier = "==0.66b2" },
-    { name = "packaging", specifier = "==26.3" },
-    { name = "psutil", specifier = "==7.2.2" },
+    { name = "packaging" },
+    { name = "packaging", marker = "extra == 'pinned'", specifier = "==26.3" },
+    { name = "psutil" },
+    { name = "psutil", marker = "extra == 'pinned'", specifier = "==7.2.2" },
     { name = "pyyaml", specifier = ">=5.1" },
-    { name = "typing-extensions", specifier = "==4.16.0" },
-    { name = "wrapt", specifier = "==1.17.3" },
+    { name = "typing-extensions" },
+    { name = "typing-extensions", marker = "extra == 'pinned'", specifier = "==4.16.0" },
+    { name = "wrapt" },
+    { name = "wrapt", marker = "extra == 'pinned'", specifier = "==1.17.3" },
 ]
-provides-extras = ["instruments"]
+provides-extras = ["instruments", "pinned"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -333,7 +345,7 @@ name = "exceptiongroup"
 version = "1.3.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "typing-extensions", marker = "python_full_version < '3.11'" },
+    { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/50/79/66800aadf48771f6b62f7eb014e352e5d06856655206165d775e675a02c9/exceptiongroup-1.3.1.tar.gz", hash = "sha256:8b412432c6055b0b7d14c310000ae93352ed6754f70fa8f7c34141f91c4e3219", size = 30371, upload-time = "2025-11-21T23:01:54.787Z" }
 wheels = [

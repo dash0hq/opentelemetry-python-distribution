@@ -146,6 +146,14 @@ pin, so no version is left to transitive resolution. CI enforces both rules via
 ``scripts/check_pinned_dependencies.py`` (in-repo workspace members are exempt,
 as their version is fixed by the checkout).
 
+The support libraries the OpenTelemetry packages pull in, such as ``wrapt``,
+``packaging`` and ``asgiref``, are pinned in the ``pinned`` extra rather than
+in the dependencies. Applications share these libraries with the distribution,
+so ``pip install dash0-opentelemetry`` leaves their versions to the
+application, within the ranges the OpenTelemetry packages declare.
+``pip install 'dash0-opentelemetry[pinned]'`` installs exactly the validated
+versions, and every build of an injected tree uses it.
+
 Injector bootstrap (``sitecustomize.py``)
 =========================================
 
@@ -155,8 +163,10 @@ imported from that location (importing it executes it); instead, a consumer
 building an injectable tree — such as the dash0-operator's instrumentation
 image —
 
-1. installs the distribution into a self-contained directory:
-   ``pip install --target <dir> dash0-opentelemetry``;
+1. installs the distribution with its ``pinned`` extra into a self-contained
+   directory: ``pip install --target <dir> 'dash0-opentelemetry[pinned]'``,
+   so the tree carries exactly the support-library versions the release is
+   validated against;
 2. copies the script to ``<dir>/sitecustomize.py``;
 3. copies ``dash0/opentelemetry/injector/all-dependencies.txt`` to
    ``<dir>/all-dependencies.txt``.

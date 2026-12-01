@@ -65,4 +65,9 @@ The distribution rewrites the traces endpoint to `http://collector:4317` (the gR
 Rules:
 - If the base URL port is the gRPC default (4317) and a signal uses HTTP, the signal's endpoint is rewritten to port 4318 with the `/v1/<signal>` path appended.
 - If the base URL port is the HTTP default (4318) and a signal uses gRPC, the signal's endpoint is rewritten to port 4317.
+- If the base URL has no port and a signal uses gRPC, the signal's endpoint gets port 4317.
+  The documented Dash0 ingress URL has no port, and the ingress serves OTLP/gRPC on 4317 only.
+- If the base URL has no port and a signal uses HTTP, the endpoint keeps the scheme's port (443 for `https`).
 - Custom ports and explicitly set per-signal endpoints are never rewritten.
+- An explicit per-signal endpoint for a gRPC signal must include a port.
+  The distro uses it as given, and the gRPC exporter fails at startup without one.

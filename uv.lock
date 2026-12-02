@@ -249,7 +249,7 @@ requires-dist = [
     { name = "packaging", marker = "extra == 'pinned'", specifier = "==26.3" },
     { name = "psutil" },
     { name = "psutil", marker = "extra == 'pinned'", specifier = "==7.2.2" },
-    { name = "pyyaml", specifier = ">=6.0.4" },
+    { name = "pyyaml", specifier = ">=5.1" },
     { name = "typing-extensions" },
     { name = "typing-extensions", marker = "extra == 'pinned'", specifier = "==4.16.0" },
     { name = "wrapt" },
@@ -277,7 +277,7 @@ dependencies = [
 requires-dist = [
     { name = "opentelemetry-api", specifier = "==1.45.2" },
     { name = "opentelemetry-sdk", specifier = "==1.45.2" },
-    { name = "pyyaml", specifier = ">=6.0.4" },
+    { name = "pyyaml", specifier = ">=5.1" },
 ]
 
 [[package]]

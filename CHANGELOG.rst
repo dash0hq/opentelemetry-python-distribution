@@ -15,6 +15,113 @@ are compiled.
 
 .. <!-- next version -->
 
+0.4.2 - 2026-12-02
+========================================
+
+Bug Fixes
+---------
+
+- ``distro``: Disable the distribution with one warning when the collector endpoint cannot be parsed, instead of raising out of auto-instrumentation (`#130 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/130>`__, `#153 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/153>`__)
+
+  A value ``urlparse`` rejects, such as the IPv6 literal
+  ``http://[::1:4318`` with its closing bracket missing, raised
+  ``ValueError: Invalid IPv6 URL`` while the distribution configured itself.
+  That happened before the instrumentors were loaded, so the process reported
+  nothing at all, and an injected process deactivated the distribution on top
+  of it.
+  
+  A per-signal endpoint variable cost the same outage, because the exporter for
+  that signal parses it while the configurators load. The gate therefore checks
+  ``OTEL_EXPORTER_OTLP_TRACES_ENDPOINT``,
+  ``OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`` and
+  ``OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`` as well, whenever the user set them and
+  the signal exports over OTLP. A signal whose exporter is ``none``, ``console``
+  or anything else that is not an OTLP exporter never parses its endpoint, so
+  that endpoint is left alone. The shared endpoint is checked only when some
+  signal exports over OTLP with no endpoint of its own, since that is the only
+  case in which an exporter reads it.
+  
+  Declarative configuration builds its exporters from the configuration file and
+  reads none of these variables, so under ``OTEL_CONFIG_FILE``, or under the
+  ``/etc/opentelemetry/python/otel-config.yaml`` a Dash0 language package
+  installs, no endpoint variable is checked at all.
+  
+  Such a value is now treated the same way as an unset
+  ``DASH0_OTEL_COLLECTOR_BASE_URL``: the SDK is turned off, a warning names the
+  variable and the parse error, and startup continues.
+  
+  The value checked is the endpoint the SDK exports to, which is
+  ``OTEL_EXPORTER_OTLP_ENDPOINT`` when it is set and
+  ``DASH0_OTEL_COLLECTOR_BASE_URL`` otherwise. A base URL that cannot be parsed
+  therefore changes nothing when ``OTEL_EXPORTER_OTLP_ENDPOINT`` overrides it
+  with a value that can.
+  
+- ``distro``: Send gRPC signals to port 4317 when DASH0_OTEL_COLLECTOR_BASE_URL has no port, instead of failing the whole configurator (`#132 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/132>`__)
+
+  The documented Dash0 ingress URL, ``https://ingress.<region>.<cloud>.dash0.com``,
+  has no port. With ``OTEL_EXPORTER_OTLP_PROTOCOL=grpc`` the gRPC exporter
+  raised ``ValueError: target must be host:port with a numeric port``, so the
+  application ran with no exporter, no metrics and no instrumentation.
+  
+  The distribution now derives a per-signal endpoint on port 4317 for every
+  gRPC signal whose shared endpoint has no port. It does not use port 443,
+  which the upstream ``grpcio`` exporter would pick: the Dash0 ingress serves
+  OTLP/HTTP there, not OTLP/gRPC. HTTP signals keep the scheme's port, and an
+  explicit per-signal endpoint is still used as given.
+  
+- ``distro``: Install next to an application's own wrapt, packaging, asgiref, psutil and typing-extensions instead of refusing to resolve or silently downgrading them (`#150 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/150>`__)
+
+  The distribution pinned these five support libraries to one version each, so
+  ``pip install dash0-opentelemetry`` failed next to, for example, ``wrapt==2.5.2``,
+  and in a Django app it replaced wrapt 2.5.2 and asgiref 3.13.0 with 1.17.3
+  and 3.12.1 without a warning.
+  They now carry no version of their own, and the OpenTelemetry packages that
+  need them declare the ranges they support.
+  The validated versions moved to a new ``pinned`` extra.
+  Builds of an injected tree, such as the dash0-operator instrumentation image,
+  should install ``dash0-opentelemetry[pinned]`` to keep shipping exactly those
+  versions.
+  The OpenTelemetry packages stay pinned exactly.
+  
+- ``resource-detectors``: Report ``k8s.pod.uid`` only when the path segment carrying it has the shape of a pod UID (`#130 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/130>`__, `#153 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/153>`__)
+
+  The cgroup v1 detector returned the 36 characters following the first
+  ``/pods/`` in ``/proc/self/mountinfo`` without looking at them, and the cgroup
+  v2 detector did the same for a segment of the right length. A ``hostPath``
+  volume mounted at a path containing ``/pods/`` therefore reported 36
+  characters of that path as the pod UID, and a longer hexadecimal segment was
+  truncated to 36 characters.
+  
+  A segment is now accepted only as a lowercase hyphenated UUID or as the 32
+  hexadecimal characters the kubelet assigns to a static pod whose manifest
+  carries no ``metadata.uid``. A segment of any other shape is skipped and the
+  search carries on through the rest of the file.
+  
+  Two attribute changes follow. A static pod reports ``k8s.pod.uid`` where it
+  reported none, and a pod whose mount paths hold no segment of either shape
+  reports none where it reported a wrong value.
+  
+- ``resource-detectors``: Keep auto-instrumentation working when ``/etc/hosts`` or ``/proc/self/mountinfo`` holds a byte that UTF-8 cannot decode (`#130 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/130>`__, `#153 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/153>`__)
+
+  Resource detection read both files with the strict UTF-8 codec and handled
+  only ``OSError``. A byte that UTF-8 cannot decode raised ``UnicodeDecodeError``
+  out of the distribution's ``_configure``, which runs before the configurators
+  and the instrumentors load, so the process sent no traces, no metrics and no
+  logs. An injected process additionally deactivated the distribution.
+  
+  ``/proc/self/mountinfo`` escapes only space, tab, newline and backslash, so a
+  CIFS, SMB, NFS or ``hostPath`` volume whose path carries latin-1 or Shift-JIS
+  bytes was enough to trigger it.
+  
+  Both files are now decoded with ``errors="replace"``, which leaves the pod UID
+  and the kubelet marker readable. Resource detection that fails for any other
+  reason is now logged instead of stopping the process from being instrumented,
+  on the ``opentelemetry-instrument`` path and on the declarative
+  ``OTEL_CONFIG_FILE`` path alike. One case that reaches the second path is a
+  non-UTF-8 byte in a ``.dist-info/METADATA`` or ``entry_points.txt`` belonging
+  to any installed package.
+  
+
 0.4.1 - 2026-11-26
 ========================================
 

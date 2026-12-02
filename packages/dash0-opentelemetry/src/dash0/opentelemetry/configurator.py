@@ -23,21 +23,19 @@ container termination, where ``atexit`` does not run by default.
 import signal
 from logging import getLogger
 from os import environ, getpid, kill
-from os.path import isfile
 
 from opentelemetry import _logs, metrics, trace
 from opentelemetry.sdk._configuration import _OTelSDKConfigurator
 from opentelemetry.sdk.environment_variables import OTEL_CONFIG_FILE
 
+from . import settings
 from ._environment_variables import (
     DASH0_BOOTSTRAP_SPAN,
     DASH0_FLUSH_ON_SIGTERM_SIGINT,
 )
-from .settings import evaluate_gate, is_true
+from .settings import declarative_config_in_effect, evaluate_gate, is_true
 
 _logger = getLogger(__name__)
-
-_DEFAULT_CONFIG_FILE = "/etc/opentelemetry/python/otel-config.yaml"
 
 
 class Dash0Configurator(_OTelSDKConfigurator):
@@ -52,17 +50,18 @@ class Dash0Configurator(_OTelSDKConfigurator):
             )
             return
 
-        if not environ.get(OTEL_CONFIG_FILE) and isfile(_DEFAULT_CONFIG_FILE):
+        if declarative_config_in_effect() and not environ.get(OTEL_CONFIG_FILE):
             # Load the file directly rather than setting OTEL_CONFIG_FILE, so
             # child processes, including other languages' agents, never inherit
             # a path to the Python file. Imported here, as the SDK does, so the
             # environment-variable path skips the import.
             from opentelemetry.configuration import configure_sdk, load_config_file
 
+            default_config_file = settings._DEFAULT_CONFIG_FILE
             _logger.debug(
-                "dash0: %s is not set; using %s", OTEL_CONFIG_FILE, _DEFAULT_CONFIG_FILE
+                "dash0: %s is not set; using %s", OTEL_CONFIG_FILE, default_config_file
             )
-            configure_sdk(load_config_file(_DEFAULT_CONFIG_FILE))
+            configure_sdk(load_config_file(default_config_file))
         else:
             super()._configure(**kwargs)
 

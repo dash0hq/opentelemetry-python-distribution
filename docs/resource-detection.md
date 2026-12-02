@@ -58,6 +58,9 @@ Sets `service.name` and `service.version` when they have not been provided expli
 4. `[project].name` from the nearest `pyproject.toml`.
 5. Basename of the entrypoint script (e.g., `app.py` → `app`), or the module name for `python -m package`.
 
+With a configuration file that reads `OTEL_RESOURCE_ATTRIBUTES` through `attributes_list`, steps 1 and 2 swap places, because attributes set in the file take precedence over every detector.
+See [Using detectors explicitly](#using-detectors-explicitly).
+
 Steps 3 and 4 also supply `service.version`, from `Version` and `[project].version`.
 Steps 1, 2 and 5 do not.
 No version is ever invented, because an absent version is more useful than a wrong one.
@@ -127,6 +130,21 @@ Values under `resource.attributes` override anything `attributes_list` sets.
 
 Declare the `propagator` block even though the schema allows omitting it.
 A file without it installs a noop propagator, so no trace context is read from incoming requests or written to outgoing ones, and traces break at every service boundary.
+
+Besides the three `dash0_*` detectors, a file can name the upstream ones:
+
+| Detector | Attributes |
+|---|---|
+| `host` | `host.*` attributes, such as `host.name` and `host.arch` |
+| `os` | `os.*` attributes |
+| `process` | `process.*` attributes |
+| `service` | `service.instance.id`, and `service.name` from `OTEL_SERVICE_NAME` |
+
+`dash0_service_name` already includes `service`, so a file that lists it does not need `service` as well.
+The distribution has no `container` detector, so `container.id` is not reported in either mode.
+
+The file above names only the `dash0_*` detectors, so it reports the same resource as the default execution path: `telemetry.distro.*`, `k8s.pod.uid` in Kubernetes, `service.instance.id` and the service name, but no `host.*`, `os.*`, `process.*` or `container.id`.
+Only `telemetry.auto.version` is missing, which the default execution path reports.
 
 Each detector is independent, so list only the ones you want.
 Attributes you declare under `resource.attributes` take precedence over anything a detector reports.

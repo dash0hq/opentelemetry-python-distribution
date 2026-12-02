@@ -37,11 +37,20 @@ from .settings import declarative_config_in_effect, evaluate_gate, is_true
 
 _logger = getLogger(__name__)
 
+_sdk_configuration_error = None
+
+
+def sdk_configuration_error():
+    """Return the exception that stopped SDK configuration in this process, or
+    ``None`` if it did not fail."""
+    return _sdk_configuration_error
+
 
 class Dash0Configurator(_OTelSDKConfigurator):
     """Configure the OpenTelemetry SDK for the Dash0 distribution."""
 
     def _configure(self, **kwargs):
+        global _sdk_configuration_error
         enabled, reason = evaluate_gate()
         if not enabled:
             _logger.debug(
@@ -50,20 +59,36 @@ class Dash0Configurator(_OTelSDKConfigurator):
             )
             return
 
-        if declarative_config_in_effect() and not environ.get(OTEL_CONFIG_FILE):
-            # Load the file directly rather than setting OTEL_CONFIG_FILE, so
-            # child processes, including other languages' agents, never inherit
-            # a path to the Python file. Imported here, as the SDK does, so the
-            # environment-variable path skips the import.
-            from opentelemetry.configuration import configure_sdk, load_config_file
+        try:
+            if declarative_config_in_effect() and not environ.get(OTEL_CONFIG_FILE):
+                # Load the file directly rather than setting OTEL_CONFIG_FILE, so
+                # child processes, including other languages' agents, never
+                # inherit a path to the Python file. Imported here, as the SDK
+                # does, so the environment-variable path skips the import.
+                from opentelemetry.configuration import (
+                    configure_sdk,
+                    load_config_file,
+                )
 
-            default_config_file = settings._DEFAULT_CONFIG_FILE
-            _logger.debug(
-                "dash0: %s is not set; using %s", OTEL_CONFIG_FILE, default_config_file
+                default_config_file = settings._DEFAULT_CONFIG_FILE
+                _logger.debug(
+                    "dash0: %s is not set; using %s",
+                    OTEL_CONFIG_FILE,
+                    default_config_file,
+                )
+                configure_sdk(load_config_file(default_config_file))
+            else:
+                super()._configure(**kwargs)
+        except Exception as error:  # pylint: disable=broad-except
+            # Caught here rather than left to the caller, which may re-raise
+            # into the application, and recorded so the distro skips loading
+            # instrumentors.
+            _sdk_configuration_error = error
+            _logger.exception(
+                "dash0: OpenTelemetry SDK configuration failed; no telemetry will"
+                " be sent and no library will be instrumented"
             )
-            configure_sdk(load_config_file(default_config_file))
-        else:
-            super()._configure(**kwargs)
+            return
 
         bootstrap_span_name = environ.get(DASH0_BOOTSTRAP_SPAN)
         if bootstrap_span_name:

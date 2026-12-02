@@ -8,6 +8,7 @@ the test needs to see the SDK's own error.
 
 import pytest
 from dash0.opentelemetry import configurator as configurator_module
+from dash0.opentelemetry import settings as settings_module
 from dash0.opentelemetry._environment_variables import (
     DASH0_BOOTSTRAP_SPAN,
     DASH0_DISABLE,
@@ -40,7 +41,7 @@ def _clean_env(monkeypatch):
 def default_config_file(tmp_path, monkeypatch):
     """Point the default path at a file in ``tmp_path`` that does not exist yet."""
     path = tmp_path / "etc" / "otel-config.yaml"
-    monkeypatch.setattr(configurator_module, "_DEFAULT_CONFIG_FILE", str(path))
+    monkeypatch.setattr(settings_module, "_DEFAULT_CONFIG_FILE", str(path))
     return path
 
 

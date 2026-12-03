@@ -141,7 +141,7 @@ instruments = ["asyncclick ~= 8.0"]
 # transitive resolution. Applications installing the distribution leave it out.
 pinned = [
   "asgiref == 3.12.1",
-  "packaging == 26.3",
+  "packaging==26.4",
   "psutil == 7.2.2",
   "typing-extensions == 4.16.0",
   "wrapt==2.5.2",

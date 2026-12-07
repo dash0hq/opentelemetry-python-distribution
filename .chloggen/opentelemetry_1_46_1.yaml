@@ -39,6 +39,7 @@ subtext: |
   An exporter without an ``endpoint`` sends to ``http://localhost:4318`` or
   ``http://localhost:4317``, as the schema says, and one without a ``timeout``
   waits 10 seconds. Set ``endpoint`` on every exporter in the file.
+  A ``timeout`` of ``0`` now means no limit. It used to mean 10 seconds.
   ``max_request_size`` on an ``otlp_http`` exporter is ignored with a warning,
   because the pure-Python exporters do not support it yet.
 

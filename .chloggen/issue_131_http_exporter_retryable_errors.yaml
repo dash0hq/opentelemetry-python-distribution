@@ -1,0 +1,41 @@
+change_type: bug_fix
+
+component: exporter
+
+note: Retry an OTLP/HTTP export when the network failure arrives after the request body was sent
+
+issues: [131]
+
+subtext: |
+  The OTLP/HTTP span, log record and metric exporters only caught
+  ``URLError``. CPython wraps errors raised while ``urlopen`` sends the
+  request in ``URLError``, but not errors raised by ``getresponse()``. So
+  ``TimeoutError``, ``http.client.RemoteDisconnected``,
+  ``ConnectionResetError`` and ``http.client.BadStatusLine`` escaped
+  ``export()`` without any of the six attempts, and the batch was dropped
+  after one POST.
+
+  A refused connection arrives as ``URLError`` and was retried, so the
+  exporters looked fine against a collector that was not listening. The
+  failures that skipped the retries come from a collector that is under load,
+  restarting or being drained, or from a firewall or proxy that drops the
+  request midway.
+
+  The exporters now retry on ``OSError`` and ``http.client.HTTPException``,
+  which cover every transport failure
+  ``requests.exceptions.RequestException`` covered before the exporters moved
+  to ``urllib``. ``http.client.InvalidURL`` is not retried. It is raised for an
+  endpoint with something like a non-numeric port, which no retry can fix, so
+  it is logged as an error and fails the batch right away.
+
+  A read timeout still sends only one POST. The first attempt gets the whole
+  remaining deadline, so a collector that reads the body and never answers
+  uses it up. ``export()`` now returns FAILURE and records the error instead
+  of raising into the SDK.
+
+  No attempt is started once the deadline has passed, which can happen when a
+  backoff sleep returns late. Such an attempt used to open a connection with a
+  zero timeout, fail with ``BlockingIOError`` and replace the real error in the
+  exporter's error telemetry with ``Operation now in progress``.
+
+change_logs: [user]

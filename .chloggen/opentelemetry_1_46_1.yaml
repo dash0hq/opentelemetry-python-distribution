@@ -10,6 +10,9 @@ subtext: |
   Applications that declare ``opentelemetry-api`` should move to 1.46.1.
   An application that keeps 1.45.2 trips the dependency conflict check, and
   the injected distribution deactivates itself for that process.
+  An application that pins ``typing-extensions`` below 4.12 trips the same
+  check, because ``opentelemetry-instrumentation-asyncclick`` 0.67b1 requires
+  4.12.
   The ``opentelemetry-instrumentation-sqlalchemy`` 0.67b1 range accepts
   SQLAlchemy 2.1, so an application on 2.1 gets SQLAlchemy spans again.
   The same range no longer covers SQLAlchemy below 1.4.3, so an application on

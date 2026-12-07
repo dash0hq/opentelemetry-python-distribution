@@ -63,7 +63,9 @@ class StreamReset(TransportError):
 
 class Deadline:
     def __init__(self, timeout):
-        self._expires = None if timeout is None else time.monotonic() + timeout
+        # An infinite timeout means no limit, which a socket spells as None.
+        no_limit = timeout is None or timeout == float("inf")
+        self._expires = None if no_limit else time.monotonic() + timeout
 
     def remaining(self):
         if self._expires is None:

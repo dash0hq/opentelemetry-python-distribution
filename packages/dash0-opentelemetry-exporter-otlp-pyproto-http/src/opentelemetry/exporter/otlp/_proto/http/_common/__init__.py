@@ -47,6 +47,9 @@ def _post(
     ssl_context: ssl.SSLContext,
 ) -> tuple[int, str]:
     request = Request(url, data=data, headers=headers, method="POST")
+    # An infinite timeout means no limit, which a socket spells as None.
+    if timeout_sec == float("inf"):
+        timeout_sec = None
     try:
         with urlopen(request, timeout=timeout_sec, context=ssl_context) as response:
             return response.status, response.reason

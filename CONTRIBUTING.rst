@@ -17,14 +17,11 @@ Project layout
 
 - ``packages/dash0-opentelemetry`` — the distribution: ``Dash0Distro``
   and ``Dash0Configurator`` plus resource detection and settings. **This is the
-  Dash0-authored code**, apart from three paths that carry upstream source
+  Dash0-authored code**, apart from two paths that carry upstream source
   verbatim and are excluded from linting:
-  ``src/opentelemetry/instrumentation/asyncclick``,
   ``src/dash0/opentelemetry/injector/_packaging`` and the
-  ``tests/test_packaging_*.py`` that come with it. Treat all three as vendored
-  and apply no local style changes. The asyncclick directory also carries a
-  ``SHA256SUMS`` digest a test recomputes, and an ``UPSTREAM`` file recording
-  where the source came from and how to remove it.
+  ``tests/test_packaging_*.py`` that come with it. Treat both as vendored
+  and apply no local style changes.
 - ``packages/opentelemetry-*`` — the pure-Python (pyproto) OTLP exporter
   packages, vendored from ``packaging/common/python/vendor`` in
   `open-telemetry/opentelemetry-packaging

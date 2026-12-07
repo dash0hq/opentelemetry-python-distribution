@@ -55,7 +55,7 @@ shipped package:
      - the log pipeline, and the trace context a record picks up from the span it was emitted inside
    * - ``asyncclick``
      - ``opentelemetry-instrument``
-     - the one instrumentor the distribution carries as source instead of installing
+     - an ``async`` command, which the ``click`` instrumentation does not cover
    * - ``injected-wrapt2``
      - injected
      - an application holding wrapt 2.x, instrumented through the injected tree
@@ -122,8 +122,8 @@ Two things have to hold, and the case fails differently for each. The
 dependency-conflict check has to accept 2.5.2, or the distribution deactivates
 and nothing reaches the sink at all. The instrumentations then have to work
 against wrapt 2.x at runtime, which is what the spans the test asserts show.
-The ``CREATE``, ``INSERT`` and ``SELECT`` spans come from an instrumentation
-installed as a dependency and the ``checkout`` span from the vendored one, and
+The ``CREATE``, ``INSERT`` and ``SELECT`` spans come from the ``sqlite3``
+instrumentation and the ``checkout`` span from the ``asyncclick`` one, and
 both wrap through the application's wrapt.
 
 The first of the two failed before the fix. ``all-dependencies.txt`` carried a

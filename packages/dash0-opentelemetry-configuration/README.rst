@@ -37,9 +37,10 @@ Where a change belongs
 Changes to how configuration files are parsed, validated or applied go on the
 fork branch that ``UPSTREAM`` names, as commits on top of an upstream commit.
 A branch is named ``dash0-v<upstream version>`` after the upstream tag its
-commits sit on, so ``dash0-v1.45.2`` carries the Dash0 commits on top of
-upstream ``v1.45.2``. The older ``dash0`` branch sits on upstream ``v1.44.0``
-and is no longer the one this package tracks.
+commits sit on, so ``dash0-v1.46.1`` carries the Dash0 commits on top of
+upstream ``v1.46.1``. The older ``dash0-v1.45.2`` and ``dash0`` branches sit on
+upstream ``v1.45.2`` and ``v1.44.0`` and are no longer the ones this package
+tracks.
 
 A commit added to the branch ``UPSTREAM`` already names reaches the package
 with::

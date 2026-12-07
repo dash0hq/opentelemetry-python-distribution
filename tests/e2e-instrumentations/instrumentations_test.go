@@ -156,11 +156,6 @@ func TestLogging(t *testing.T) {
 }
 
 // TestAsyncClick asserts the span an instrumented asyncclick command produces.
-//
-// The instrumentor comes from the source this distribution carries in
-// packages/dash0-opentelemetry/src/opentelemetry/instrumentation/asyncclick,
-// so this is the only case whose span no installed
-// opentelemetry-instrumentation-* package could have produced.
 func TestAsyncClick(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

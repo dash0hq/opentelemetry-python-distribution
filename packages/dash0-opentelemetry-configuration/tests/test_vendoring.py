@@ -165,6 +165,28 @@ logger_provider:
             compression: gzip
 """
 
+_OTLP_HTTP_MAX_REQUEST_SIZE: str = """
+file_format: "1.0"
+tracer_provider:
+  processors:
+    - simple:
+        exporter:
+          otlp_http:
+            max_request_size: 1048576
+meter_provider:
+  readers:
+    - periodic:
+        exporter:
+          otlp_http:
+            max_request_size: 1048576
+logger_provider:
+  processors:
+    - simple:
+        exporter:
+          otlp_http:
+            max_request_size: 1048576
+"""
+
 
 def test_the_public_path_resolves_to_the_private_tree() -> None:
     assert public.configure_sdk.__module__.startswith("opentelemetry._configuration")
@@ -218,6 +240,32 @@ def test_otlp_grpc_builds_the_pure_python_exporters_without_grpcio(
         assert exporter._compression is Compression.Gzip
         exporter.shutdown()
 
+
+def test_otlp_http_builds_the_pure_python_exporters(tmp_path: Path) -> None:
+    """The pure-Python HTTP exporters predate ``max_request_size``.
+
+    Upstream 1.46 passes it to every ``otlp_http`` exporter, and these exporters
+    raise ``TypeError`` on it, so the fork leaves it out and warns instead.
+    """
+    config_file: Path = tmp_path / "otel-config.yaml"
+    config_file.write_text(_OTLP_HTTP_MAX_REQUEST_SIZE)
+    config = load_config_file(str(config_file))
+
+    exporters = [
+        _create_span_exporter(config.tracer_provider.processors[0].simple.exporter),
+        _create_push_metric_exporter(
+            config.meter_provider.readers[0].periodic.exporter
+        ),
+        _create_log_record_exporter(
+            config.logger_provider.processors[0].simple.exporter
+        ),
+    ]
+
+    for exporter in exporters:
+        assert type(exporter).__module__.startswith(
+            "opentelemetry.exporter.otlp._proto.http."
+        )
+        exporter.shutdown()
 
 def test_a_valid_file_loads(tmp_path: Path) -> None:
     config_file: Path = tmp_path / "otel-config.yaml"

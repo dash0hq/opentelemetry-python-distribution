@@ -4,12 +4,22 @@
 from __future__ import annotations
 
 import logging
+import math
 
 from opentelemetry import metrics
 from opentelemetry._configuration._common import (
+    _grpc_credentials_from_tls,
+    _grpc_insecure_from_tls,
+    _include_exclude_predicate,
     _map_compression,
     _parse_headers,
     _parse_otlp_file_output_stream,
+    _resolve_export_timeout,
+    _resolve_otlp_grpc_endpoint,
+    _resolve_otlp_http_endpoint,
+    _scope_name_matches_glob,
+    _validate_http_tls,
+    _warn_unsupported_otlp_size_limits,
     load_entry_point,
 )
 from opentelemetry._configuration._exceptions import (
@@ -44,6 +54,7 @@ from opentelemetry._configuration.models import (
     ExporterDefaultHistogramAggregation,
     ExporterTemporalityPreference,
     InstrumentType,
+    OtlpHttpEncoding,
 )
 from opentelemetry._configuration.models import (
     MeterProvider as MeterProviderConfig,
@@ -108,7 +119,6 @@ from opentelemetry.sdk.metrics.view import (
     View,
 )
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.util.instrumentation import _scope_name_matches_glob
 
 _logger = logging.getLogger(__name__)
 
@@ -278,34 +288,86 @@ def _create_otlp_http_metric_exporter(
     config: OtlpHttpMetricExporterConfig,
 ) -> MetricExporter:
     """Create an OTLP HTTP metric exporter from config."""
-    try:
-        # pylint: disable=import-outside-toplevel,no-name-in-module
-        from opentelemetry.exporter.otlp.proto.http import (  # noqa: PLC0415  # type: ignore[import-untyped]
-            Compression,
-        )
-        from opentelemetry.exporter.otlp.proto.http.metric_exporter import (  # noqa: PLC0415  # type: ignore[import-untyped]
-            OTLPMetricExporter,
-        )
-    except ImportError as exc:
-        raise MissingDependencyError(
-            package="opentelemetry-exporter-otlp-proto-http",
-            feature="otlp_http metric exporter",
-        ) from exc
-
-    compression = _map_compression(config.compression, Compression, allow_deflate=True)
+    _validate_http_tls(config.tls, "otlp_http")
+    tls = config.tls
     headers = _parse_headers(config.headers, config.headers_list)
-    timeout = (config.timeout / 1000.0) if config.timeout is not None else None
+    timeout = _resolve_export_timeout(config.timeout)
     preferred_temporality = _map_temporality(config.temporality_preference)
     preferred_aggregation = _map_histogram_aggregation(config.default_histogram_aggregation)
 
-    return OTLPMetricExporter(  # type: ignore[return-value]
-        endpoint=config.endpoint,
-        headers=headers,
-        timeout=timeout,
-        compression=compression,  # type: ignore[arg-type]
-        preferred_temporality=preferred_temporality,
-        preferred_aggregation=preferred_aggregation,
-    )
+    match config.encoding:
+        case None | OtlpHttpEncoding.protobuf:
+            _warn_unsupported_otlp_size_limits(
+                "otlp_http",
+                "metrics",
+                config.max_request_size,
+                config.max_response_size,
+                max_request_size_supported=False,
+            )
+            try:
+                # pylint: disable=import-outside-toplevel,no-name-in-module
+                from opentelemetry.exporter.otlp.proto.http import (  # noqa: PLC0415
+                    Compression,
+                )
+                from opentelemetry.exporter.otlp.proto.http.metric_exporter import (  # noqa: PLC0415
+                    OTLPMetricExporter,
+                )
+            except ImportError as exc:
+                raise MissingDependencyError(
+                    package="opentelemetry-exporter-otlp-proto-http",
+                    feature="otlp_http metric exporter",
+                ) from exc
+
+            compression = _map_compression(config.compression, Compression, allow_deflate=True)
+            return OTLPMetricExporter(
+                endpoint=_resolve_otlp_http_endpoint(config.endpoint, "metrics"),
+                certificate_file=tls.ca_file if tls is not None else None,
+                client_key_file=tls.key_file if tls is not None else None,
+                client_certificate_file=tls.cert_file if tls is not None else None,
+                headers=headers,
+                timeout=timeout,
+                compression=compression,
+                preferred_temporality=preferred_temporality,
+                preferred_aggregation=preferred_aggregation,
+            )
+        case OtlpHttpEncoding.json:
+            _warn_unsupported_otlp_size_limits(
+                "otlp_http JSON",
+                "metrics",
+                config.max_request_size,
+                config.max_response_size,
+                max_request_size_supported=False,
+            )
+            try:
+                # pylint: disable=import-outside-toplevel,no-name-in-module
+                from opentelemetry.exporter.otlp.common.http import (  # noqa: PLC0415
+                    Compression as JsonCompression,
+                )
+                from opentelemetry.exporter.otlp.json.http.metric_exporter import (  # noqa: PLC0415
+                    OTLPMetricExporter as JsonOTLPMetricExporter,
+                )
+            except ImportError as exc:
+                raise MissingDependencyError(
+                    package="opentelemetry-exporter-otlp-json-http",
+                    feature="otlp_http JSON metric exporter",
+                ) from exc
+
+            compression = _map_compression(config.compression, JsonCompression, allow_deflate=True)
+            return JsonOTLPMetricExporter(
+                endpoint=_resolve_otlp_http_endpoint(config.endpoint, "metrics"),
+                certificate_file=tls.ca_file if tls is not None else None,
+                client_key_file=tls.key_file if tls is not None else None,
+                client_certificate_file=tls.cert_file if tls is not None else None,
+                headers=headers,
+                timeout=timeout,
+                compression=compression,
+                preferred_temporality=preferred_temporality,
+                preferred_aggregation=preferred_aggregation,
+            )
+        case _:
+            raise ConfigurationError(
+                f"Unsupported OTLP HTTP encoding '{config.encoding}'. Supported values: protobuf, json."
+            )
 
 
 def _create_otlp_grpc_metric_exporter(
@@ -324,14 +386,20 @@ def _create_otlp_grpc_metric_exporter(
             feature="otlp_grpc metric exporter",
         ) from exc
 
+    _warn_unsupported_otlp_size_limits(
+        "otlp_grpc", "metrics", config.max_request_size, config.max_response_size, max_request_size_supported=False
+    )
     compression = _map_compression(config.compression, Compression)
     headers = _parse_headers(config.headers, config.headers_list)
-    timeout = (config.timeout / 1000.0) if config.timeout is not None else None
+    endpoint = _resolve_otlp_grpc_endpoint(config.endpoint)
+    timeout = _resolve_export_timeout(config.timeout)
     preferred_temporality = _map_temporality(config.temporality_preference)
     preferred_aggregation = _map_histogram_aggregation(config.default_histogram_aggregation)
 
     return OTLPMetricExporter(  # type: ignore[return-value]
-        endpoint=config.endpoint,
+        endpoint=endpoint,
+        insecure=_grpc_insecure_from_tls(endpoint, config.tls),
+        credentials=_grpc_credentials_from_tls(config.tls),
         headers=headers,
         timeout=timeout,
         compression=compression,  # type: ignore[arg-type]
@@ -372,14 +440,6 @@ def _create_otlp_file_development_metric_exporter(
     )
 
 
-_METRIC_EXPORTER_REGISTRY: dict = {
-    "otlp_http": _create_otlp_http_metric_exporter,
-    "otlp_grpc": _create_otlp_grpc_metric_exporter,
-    "console": _create_console_metric_exporter,
-    "otlp_file_development": _create_otlp_file_development_metric_exporter,
-}
-
-
 def _create_push_metric_exporter(
     config: PushMetricExporterConfig,
 ) -> MetricExporter:
@@ -390,17 +450,23 @@ def _create_push_metric_exporter(
     by the @_additional_properties decorator are loaded via the
     ``opentelemetry_metrics_exporter`` entry point group.
     """
-    for name, factory in _METRIC_EXPORTER_REGISTRY.items():
-        value = getattr(config, name, None)
-        if value is not None:
-            return factory(value)
-    if config.additional_properties:
-        name, plugin_config = next(iter(config.additional_properties.items()))
-        return load_entry_point("opentelemetry_metrics_exporter", name)(**(plugin_config or {}))
-    raise ConfigurationError(
-        "No exporter type specified in push metric exporter config. "
-        "Supported types: console, otlp_http, otlp_grpc, otlp_file_development."
-    )
+    match config:
+        case PushMetricExporterConfig(otlp_http=exporter_config) if exporter_config is not None:
+            return _create_otlp_http_metric_exporter(exporter_config)
+        case PushMetricExporterConfig(otlp_grpc=exporter_config) if exporter_config is not None:
+            return _create_otlp_grpc_metric_exporter(exporter_config)
+        case PushMetricExporterConfig(console=exporter_config) if exporter_config is not None:
+            return _create_console_metric_exporter(exporter_config)
+        case PushMetricExporterConfig(otlp_file_development=exporter_config) if exporter_config is not None:
+            return _create_otlp_file_development_metric_exporter(exporter_config)
+        case PushMetricExporterConfig(additional_properties=additional_properties) if additional_properties:
+            name, plugin_config = next(iter(additional_properties.items()))
+            return load_entry_point("opentelemetry_metrics_exporter", name)(**(plugin_config or {}))
+        case _:
+            raise ConfigurationError(
+                "No exporter type specified in push metric exporter config. "
+                "Supported types: console, otlp_http, otlp_grpc, otlp_file_development."
+            )
 
 
 def _create_cardinality_limits(config: CardinalityLimitsConfig | None) -> CardinalityLimits | None:
@@ -437,10 +503,12 @@ def _create_periodic_metric_reader(
     exporter = _create_push_metric_exporter(config.exporter)
     interval = config.interval if config.interval is not None else _DEFAULT_EXPORT_INTERVAL_MILLIS
     timeout = config.timeout if config.timeout is not None else _DEFAULT_EXPORT_TIMEOUT_MILLIS
+    # A timeout of 0 means no limit.
+    export_timeout_millis = math.inf if timeout == 0 else float(timeout)
     return PeriodicExportingMetricReader(
         exporter=exporter,
         export_interval_millis=float(interval),
-        export_timeout_millis=float(timeout),
+        export_timeout_millis=export_timeout_millis,
         cardinality_limits=_create_cardinality_limits(config.cardinality_limits),
     )
 
@@ -471,15 +539,17 @@ def _create_prometheus_metric_reader(
         config.target_info_enabled_development is not None and not config.target_info_enabled_development
     )
 
-    if config.scope_info_enabled is not None:
-        _logger.warning("scope_info_enabled is not yet supported for Prometheus metric exporter and will be ignored.")
-    if config.resource_constant_labels is not None:
-        _logger.warning(
-            "resource_constant_labels is not yet supported for Prometheus metric exporter and will be ignored."
-        )
+    scope_info_enabled = config.scope_info_enabled is None or config.scope_info_enabled
+    resource_attribute_filter = (
+        _include_exclude_predicate(config.resource_constant_labels)
+        if config.resource_constant_labels is not None
+        else None
+    )
 
     reader = PrometheusMetricReader(
         disable_target_info=disable_target_info,
+        scope_info_enabled=scope_info_enabled,
+        resource_attribute_filter=resource_attribute_filter,
         cardinality_limits=cardinality_limits,
     )
 
@@ -621,6 +691,8 @@ def create_meter_provider(
         if config.views:
             for view_config in config.views:
                 views.append(_create_view(view_config))
+        if config.view_matching_mode_development is not None:
+            _logger.warning("view_matching_mode/development is not yet supported and will be ignored.")
 
     meter_configurator = (
         _create_meter_configurator(config.meter_configurator_development)

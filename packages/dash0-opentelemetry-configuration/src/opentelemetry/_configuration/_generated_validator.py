@@ -881,6 +881,10 @@ def validate____defs_sampler(data, custom_formats={}, name_prefix=None):
             data_keys.remove("always_on")
             data__alwayson = data["always_on"]
             validate____defs_alwaysonsampler(data__alwayson, custom_formats, (name_prefix or "data") + ".always_on")
+        if "always_record" in data_keys:
+            data_keys.remove("always_record")
+            data__alwaysrecord = data["always_record"]
+            validate____defs_alwaysrecordsampler(data__alwaysrecord, custom_formats, (name_prefix or "data") + ".always_record")
         if "composite/development" in data_keys:
             data_keys.remove("composite/development")
             data__compositedevelopment = data["composite/development"]
@@ -902,7 +906,7 @@ def validate____defs_sampler(data, custom_formats={}, name_prefix=None):
             data__traceidratiobased = data["trace_id_ratio_based"]
             validate____defs_traceidratiobasedsampler(data__traceidratiobased, custom_formats, (name_prefix or "data") + ".trace_id_ratio_based")
         for data_key in data_keys:
-            if data_key not in ['always_off', 'always_on', 'composite/development', 'jaeger_remote/development', 'parent_based', 'probability/development', 'trace_id_ratio_based']:
+            if data_key not in ['always_off', 'always_on', 'always_record', 'composite/development', 'jaeger_remote/development', 'parent_based', 'probability/development', 'trace_id_ratio_based']:
                 data_value = data.get(data_key)
                 if not isinstance(data_value, (dict, NoneType)):
                     raise JsonSchemaValueException("" + (name_prefix or "data") + ".{data_key}".format(**locals()) + " must be object or null")
@@ -1263,6 +1267,23 @@ def validate____defs_experimentalcomposablealwaysoffsampler(data, custom_formats
             raise JsonSchemaValueException("" + (name_prefix or "data") + " must not contain "+str(data_keys)+" properties")
     return data
 
+def validate____defs_alwaysrecordsampler(data, custom_formats={}, name_prefix=None):
+    if not isinstance(data, (dict)):
+        raise JsonSchemaValueException("" + (name_prefix or "data") + " must be object")
+    data_is_dict = isinstance(data, dict)
+    if data_is_dict:
+        data__missing_keys = set(['root']) - data.keys()
+        if data__missing_keys:
+            raise JsonSchemaValueException("" + (name_prefix or "data") + " must contain " + str(sorted(data__missing_keys)) + " properties")
+        data_keys = set(data.keys())
+        if "root" in data_keys:
+            data_keys.remove("root")
+            data__root = data["root"]
+            validate____defs_sampler(data__root, custom_formats, (name_prefix or "data") + ".root")
+        if data_keys:
+            raise JsonSchemaValueException("" + (name_prefix or "data") + " must not contain "+str(data_keys)+" properties")
+    return data
+
 def validate____defs_alwaysonsampler(data, custom_formats={}, name_prefix=None):
     if not isinstance(data, (dict, NoneType)):
         raise JsonSchemaValueException("" + (name_prefix or "data") + " must be object or null")
@@ -1297,6 +1318,14 @@ def validate____defs_spanlimits(data, custom_formats={}, name_prefix=None):
             if isinstance(data__attributevaluelengthlimit, (int, float, Decimal)):
                 if data__attributevaluelengthlimit < 0:
                     raise JsonSchemaValueException("" + (name_prefix or "data") + ".attribute_value_length_limit must be bigger than or equal to 0")
+        if "attribute_value_depth_limit" in data_keys:
+            data_keys.remove("attribute_value_depth_limit")
+            data__attributevaluedepthlimit = data["attribute_value_depth_limit"]
+            if not isinstance(data__attributevaluedepthlimit, (int, NoneType)) and not (isinstance(data__attributevaluedepthlimit, float) and data__attributevaluedepthlimit.is_integer()) or isinstance(data__attributevaluedepthlimit, bool):
+                raise JsonSchemaValueException("" + (name_prefix or "data") + ".attribute_value_depth_limit must be integer or null")
+            if isinstance(data__attributevaluedepthlimit, (int, float, Decimal)):
+                if data__attributevaluedepthlimit < 1:
+                    raise JsonSchemaValueException("" + (name_prefix or "data") + ".attribute_value_depth_limit must be bigger than or equal to 1")
         if "attribute_count_limit" in data_keys:
             data_keys.remove("attribute_count_limit")
             data__attributecountlimit = data["attribute_count_limit"]
@@ -1480,6 +1509,22 @@ def validate____defs_otlpgrpcexporter(data, custom_formats={}, name_prefix=None)
             data__compression = data["compression"]
             if not isinstance(data__compression, (str, NoneType)):
                 raise JsonSchemaValueException("" + (name_prefix or "data") + ".compression must be string or null")
+        if "max_request_size" in data_keys:
+            data_keys.remove("max_request_size")
+            data__maxrequestsize = data["max_request_size"]
+            if not isinstance(data__maxrequestsize, (int, NoneType)) and not (isinstance(data__maxrequestsize, float) and data__maxrequestsize.is_integer()) or isinstance(data__maxrequestsize, bool):
+                raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_request_size must be integer or null")
+            if isinstance(data__maxrequestsize, (int, float, Decimal)):
+                if data__maxrequestsize < 0:
+                    raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_request_size must be bigger than or equal to 0")
+        if "max_response_size" in data_keys:
+            data_keys.remove("max_response_size")
+            data__maxresponsesize = data["max_response_size"]
+            if not isinstance(data__maxresponsesize, (int, NoneType)) and not (isinstance(data__maxresponsesize, float) and data__maxresponsesize.is_integer()) or isinstance(data__maxresponsesize, bool):
+                raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_response_size must be integer or null")
+            if isinstance(data__maxresponsesize, (int, float, Decimal)):
+                if data__maxresponsesize < 1:
+                    raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_response_size must be bigger than or equal to 1")
         if "timeout" in data_keys:
             data_keys.remove("timeout")
             data__timeout = data["timeout"]
@@ -1582,6 +1627,22 @@ def validate____defs_otlphttpexporter(data, custom_formats={}, name_prefix=None)
             data__compression = data["compression"]
             if not isinstance(data__compression, (str, NoneType)):
                 raise JsonSchemaValueException("" + (name_prefix or "data") + ".compression must be string or null")
+        if "max_request_size" in data_keys:
+            data_keys.remove("max_request_size")
+            data__maxrequestsize = data["max_request_size"]
+            if not isinstance(data__maxrequestsize, (int, NoneType)) and not (isinstance(data__maxrequestsize, float) and data__maxrequestsize.is_integer()) or isinstance(data__maxrequestsize, bool):
+                raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_request_size must be integer or null")
+            if isinstance(data__maxrequestsize, (int, float, Decimal)):
+                if data__maxrequestsize < 0:
+                    raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_request_size must be bigger than or equal to 0")
+        if "max_response_size" in data_keys:
+            data_keys.remove("max_response_size")
+            data__maxresponsesize = data["max_response_size"]
+            if not isinstance(data__maxresponsesize, (int, NoneType)) and not (isinstance(data__maxresponsesize, float) and data__maxresponsesize.is_integer()) or isinstance(data__maxresponsesize, bool):
+                raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_response_size must be integer or null")
+            if isinstance(data__maxresponsesize, (int, float, Decimal)):
+                if data__maxresponsesize < 1:
+                    raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_response_size must be bigger than or equal to 1")
         if "timeout" in data_keys:
             data_keys.remove("timeout")
             data__timeout = data["timeout"]
@@ -1821,8 +1882,19 @@ def validate____defs_meterprovider(data, custom_formats={}, name_prefix=None):
             data_keys.remove("meter_configurator/development")
             data__meterconfiguratordevelopment = data["meter_configurator/development"]
             validate____defs_experimentalmeterconfigurator(data__meterconfiguratordevelopment, custom_formats, (name_prefix or "data") + ".meter_configurator/development")
+        if "view_matching_mode/development" in data_keys:
+            data_keys.remove("view_matching_mode/development")
+            data__viewmatchingmodedevelopment = data["view_matching_mode/development"]
+            validate____defs_experimentalviewmatchingmode(data__viewmatchingmodedevelopment, custom_formats, (name_prefix or "data") + ".view_matching_mode/development")
         if data_keys:
             raise JsonSchemaValueException("" + (name_prefix or "data") + " must not contain "+str(data_keys)+" properties")
+    return data
+
+def validate____defs_experimentalviewmatchingmode(data, custom_formats={}, name_prefix=None):
+    if not isinstance(data, (str, NoneType)):
+        raise JsonSchemaValueException("" + (name_prefix or "data") + " must be string or null")
+    if not (isinstance(data, str) and data == 'independent' or isinstance(data, str) and data == 'composable'):
+        raise JsonSchemaValueException("" + (name_prefix or "data") + " must be one of ['independent', 'composable']")
     return data
 
 def validate____defs_experimentalmeterconfigurator(data, custom_formats={}, name_prefix=None):
@@ -2550,6 +2622,22 @@ def validate____defs_otlpgrpcmetricexporter(data, custom_formats={}, name_prefix
             data__compression = data["compression"]
             if not isinstance(data__compression, (str, NoneType)):
                 raise JsonSchemaValueException("" + (name_prefix or "data") + ".compression must be string or null")
+        if "max_request_size" in data_keys:
+            data_keys.remove("max_request_size")
+            data__maxrequestsize = data["max_request_size"]
+            if not isinstance(data__maxrequestsize, (int, NoneType)) and not (isinstance(data__maxrequestsize, float) and data__maxrequestsize.is_integer()) or isinstance(data__maxrequestsize, bool):
+                raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_request_size must be integer or null")
+            if isinstance(data__maxrequestsize, (int, float, Decimal)):
+                if data__maxrequestsize < 0:
+                    raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_request_size must be bigger than or equal to 0")
+        if "max_response_size" in data_keys:
+            data_keys.remove("max_response_size")
+            data__maxresponsesize = data["max_response_size"]
+            if not isinstance(data__maxresponsesize, (int, NoneType)) and not (isinstance(data__maxresponsesize, float) and data__maxresponsesize.is_integer()) or isinstance(data__maxresponsesize, bool):
+                raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_response_size must be integer or null")
+            if isinstance(data__maxresponsesize, (int, float, Decimal)):
+                if data__maxresponsesize < 1:
+                    raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_response_size must be bigger than or equal to 1")
         if "timeout" in data_keys:
             data_keys.remove("timeout")
             data__timeout = data["timeout"]
@@ -2607,6 +2695,22 @@ def validate____defs_otlphttpmetricexporter(data, custom_formats={}, name_prefix
             data__compression = data["compression"]
             if not isinstance(data__compression, (str, NoneType)):
                 raise JsonSchemaValueException("" + (name_prefix or "data") + ".compression must be string or null")
+        if "max_request_size" in data_keys:
+            data_keys.remove("max_request_size")
+            data__maxrequestsize = data["max_request_size"]
+            if not isinstance(data__maxrequestsize, (int, NoneType)) and not (isinstance(data__maxrequestsize, float) and data__maxrequestsize.is_integer()) or isinstance(data__maxrequestsize, bool):
+                raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_request_size must be integer or null")
+            if isinstance(data__maxrequestsize, (int, float, Decimal)):
+                if data__maxrequestsize < 0:
+                    raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_request_size must be bigger than or equal to 0")
+        if "max_response_size" in data_keys:
+            data_keys.remove("max_response_size")
+            data__maxresponsesize = data["max_response_size"]
+            if not isinstance(data__maxresponsesize, (int, NoneType)) and not (isinstance(data__maxresponsesize, float) and data__maxresponsesize.is_integer()) or isinstance(data__maxresponsesize, bool):
+                raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_response_size must be integer or null")
+            if isinstance(data__maxresponsesize, (int, float, Decimal)):
+                if data__maxresponsesize < 1:
+                    raise JsonSchemaValueException("" + (name_prefix or "data") + ".max_response_size must be bigger than or equal to 1")
         if "timeout" in data_keys:
             data_keys.remove("timeout")
             data__timeout = data["timeout"]
@@ -2750,6 +2854,14 @@ def validate____defs_logrecordlimits(data, custom_formats={}, name_prefix=None):
             if isinstance(data__attributevaluelengthlimit, (int, float, Decimal)):
                 if data__attributevaluelengthlimit < 0:
                     raise JsonSchemaValueException("" + (name_prefix or "data") + ".attribute_value_length_limit must be bigger than or equal to 0")
+        if "attribute_value_depth_limit" in data_keys:
+            data_keys.remove("attribute_value_depth_limit")
+            data__attributevaluedepthlimit = data["attribute_value_depth_limit"]
+            if not isinstance(data__attributevaluedepthlimit, (int, NoneType)) and not (isinstance(data__attributevaluedepthlimit, float) and data__attributevaluedepthlimit.is_integer()) or isinstance(data__attributevaluedepthlimit, bool):
+                raise JsonSchemaValueException("" + (name_prefix or "data") + ".attribute_value_depth_limit must be integer or null")
+            if isinstance(data__attributevaluedepthlimit, (int, float, Decimal)):
+                if data__attributevaluedepthlimit < 1:
+                    raise JsonSchemaValueException("" + (name_prefix or "data") + ".attribute_value_depth_limit must be bigger than or equal to 1")
         if "attribute_count_limit" in data_keys:
             data_keys.remove("attribute_count_limit")
             data__attributecountlimit = data["attribute_count_limit"]
@@ -2916,6 +3028,14 @@ def validate____defs_attributelimits(data, custom_formats={}, name_prefix=None):
             if isinstance(data__attributevaluelengthlimit, (int, float, Decimal)):
                 if data__attributevaluelengthlimit < 0:
                     raise JsonSchemaValueException("" + (name_prefix or "data") + ".attribute_value_length_limit must be bigger than or equal to 0")
+        if "attribute_value_depth_limit" in data_keys:
+            data_keys.remove("attribute_value_depth_limit")
+            data__attributevaluedepthlimit = data["attribute_value_depth_limit"]
+            if not isinstance(data__attributevaluedepthlimit, (int, NoneType)) and not (isinstance(data__attributevaluedepthlimit, float) and data__attributevaluedepthlimit.is_integer()) or isinstance(data__attributevaluedepthlimit, bool):
+                raise JsonSchemaValueException("" + (name_prefix or "data") + ".attribute_value_depth_limit must be integer or null")
+            if isinstance(data__attributevaluedepthlimit, (int, float, Decimal)):
+                if data__attributevaluedepthlimit < 1:
+                    raise JsonSchemaValueException("" + (name_prefix or "data") + ".attribute_value_depth_limit must be bigger than or equal to 1")
         if "attribute_count_limit" in data_keys:
             data_keys.remove("attribute_count_limit")
             data__attributecountlimit = data["attribute_count_limit"]

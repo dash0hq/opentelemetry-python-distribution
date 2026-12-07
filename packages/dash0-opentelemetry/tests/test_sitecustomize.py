@@ -1312,8 +1312,7 @@ class TestShadowedUpstreamPackagesAreDetected(unittest.TestCase):
     """Some shipped packages keep an upstream import path under a Dash0-owned
     distribution name, so the application's copy of the upstream distribution
     has a different name and the same import path. The pyproto packages do it
-    for the exporters, and dash0-opentelemetry does it for the vendored
-    asyncclick instrumentation."""
+    for the exporters."""
 
     def setUp(self):
         self.original_env = os.environ.copy()
@@ -1332,10 +1331,6 @@ class TestShadowedUpstreamPackagesAreDetected(unittest.TestCase):
 
     def shipped_distributions_that_shadow_upstream(self):
         return [
-            make_dist(
-                "dash0-opentelemetry",
-                "/mock/site-packages/dash0_opentelemetry.dist-info",
-            ),
             make_dist(
                 "dash0-opentelemetry-pyproto",
                 "/mock/site-packages/dash0_opentelemetry_pyproto.dist-info",
@@ -1397,7 +1392,6 @@ class TestShadowedUpstreamPackagesAreDetected(unittest.TestCase):
         """Each of these owns an import path one of the shipped packages also
         owns, so both in one process is double instrumentation."""
         shadowed = [
-            "opentelemetry-instrumentation-asyncclick",
             "opentelemetry-proto",
             "opentelemetry-exporter-otlp-proto-common",
             "opentelemetry-exporter-otlp-proto-grpc",

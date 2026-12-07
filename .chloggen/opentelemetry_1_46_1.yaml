@@ -1,0 +1,35 @@
+change_type: breaking
+
+component: distro
+
+note: Move to opentelemetry-api and opentelemetry-sdk 1.46.1 and contrib 0.67b1
+
+issues: [142, 144, 152, 169, 193]
+
+subtext: |
+  Applications that declare ``opentelemetry-api`` should move to 1.46.1.
+  An application that keeps 1.45.2 trips the dependency conflict check, and
+  the injected distribution deactivates itself for that process.
+  The ``opentelemetry-instrumentation-sqlalchemy`` 0.67b1 range accepts
+  SQLAlchemy 2.1, so an application on 2.1 gets SQLAlchemy spans again.
+  ``opentelemetry-instrumentation-asyncclick`` is a dependency again, since
+  0.67b1 accepts wrapt 2.x.
+  The configuration file loader now follows the specification for
+  substitution. ``${env:VAR}`` is read like ``${VAR}``, a default also applies
+  to a variable that is set but empty, and a reference such as ``${1API_KEY}``
+  or ``${VAR:?error}`` fails the load instead of staying in the value as text.
+  A ``trace_id_ratio_based`` sampler with a ``ratio`` of ``.nan`` fails with
+  ``Probability must be in range [0.0, 1.0].``.
+  A resource detector the file names but nothing installs is skipped with a
+  warning, instead of failing the load.
+  A ``headers`` entry with a null value is ignored, so it no longer sends an
+  empty header or replaces the ``headers_list`` entry with the same name.
+  An ``otlp_http`` or ``otlp_grpc`` exporter in a configuration file no longer
+  reads ``OTEL_EXPORTER_OTLP_ENDPOINT`` or ``OTEL_EXPORTER_OTLP_TIMEOUT``.
+  An exporter without an ``endpoint`` sends to ``http://localhost:4318`` or
+  ``http://localhost:4317``, as the schema says, and one without a ``timeout``
+  waits 10 seconds. Set ``endpoint`` on every exporter in the file.
+  ``max_request_size`` on an ``otlp_http`` exporter is ignored with a warning,
+  because the pure-Python exporters do not support it yet.
+
+change_logs: [user]

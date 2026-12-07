@@ -41,8 +41,9 @@ subtext: |
   reads ``OTEL_EXPORTER_OTLP_ENDPOINT``, ``OTEL_EXPORTER_OTLP_TIMEOUT``,
   ``OTEL_EXPORTER_OTLP_COMPRESSION`` or ``OTEL_EXPORTER_OTLP_INSECURE``, and a
   ``batch`` span processor no longer reads ``OTEL_BSP_*``. Set these in the
-  file instead. A gRPC endpoint without a scheme now uses TLS, so write a
-  plaintext one as ``http://host:4317`` or set ``tls.insecure: true``.
+  file instead. A gRPC endpoint without a scheme now uses TLS even when
+  ``OTEL_EXPORTER_OTLP_INSECURE`` is ``true``, so write a plaintext one as
+  ``http://host:4317`` or set ``tls.insecure: true``.
   An exporter without an ``endpoint`` sends to ``http://localhost:4318`` or
   ``http://localhost:4317``, as the schema says, one without a ``timeout``
   waits 10 seconds, and one without ``compression`` sends uncompressed. Set

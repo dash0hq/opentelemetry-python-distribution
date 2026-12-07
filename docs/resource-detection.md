@@ -145,12 +145,13 @@ Besides the three `dash0_*` detectors, a file can name the upstream ones:
 
 | Detector | Attributes |
 |---|---|
-| `host` | `host.*` attributes, such as `host.name` and `host.arch` |
+| `host` | `host.*` and `os.*` attributes, such as `host.name` and `os.type` |
 | `os` | `os.*` attributes |
 | `process` | `process.*` attributes |
 | `service` | `service.instance.id`, and `service.name` from `OTEL_SERVICE_NAME` |
 
 `dash0_service_name` already includes `service`, so a file that lists it does not need `service` as well.
+`host` already includes `os`, so a file that lists it does not need `os` as well.
 The distribution has no `container` detector, so `container.id` is not reported in either mode.
 
 The file above names only the `dash0_*` detectors, so it reports the same resource as the default execution path: `telemetry.distro.*`, `k8s.pod.uid` in Kubernetes, `service.instance.id` and the service name, but no `host.*`, `os.*`, `process.*` or `container.id`.

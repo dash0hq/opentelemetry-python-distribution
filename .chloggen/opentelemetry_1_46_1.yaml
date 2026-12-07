@@ -38,10 +38,13 @@ subtext: |
   A ``headers`` entry with a null value is ignored, so it no longer sends an
   empty header or replaces the ``headers_list`` entry with the same name.
   An ``otlp_http`` or ``otlp_grpc`` exporter in a configuration file no longer
-  reads ``OTEL_EXPORTER_OTLP_ENDPOINT`` or ``OTEL_EXPORTER_OTLP_TIMEOUT``.
+  reads ``OTEL_EXPORTER_OTLP_ENDPOINT``, ``OTEL_EXPORTER_OTLP_TIMEOUT`` or
+  ``OTEL_EXPORTER_OTLP_COMPRESSION``.
   An exporter without an ``endpoint`` sends to ``http://localhost:4318`` or
-  ``http://localhost:4317``, as the schema says, and one without a ``timeout``
-  waits 10 seconds. Set ``endpoint`` on every exporter in the file.
+  ``http://localhost:4317``, as the schema says, one without a ``timeout``
+  waits 10 seconds, and one without ``compression`` sends uncompressed. Set
+  ``endpoint`` and ``compression`` on every exporter in the file.
+  The ``host`` detector now also reports the ``os.*`` attributes.
   A ``timeout`` of ``0`` now means no limit. It used to mean 10 seconds.
   ``max_request_size`` on an ``otlp_http`` exporter is ignored with a warning,
   because the pure-Python exporters do not support it yet.

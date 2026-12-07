@@ -15,8 +15,7 @@
 // One case per distinct telemetry shape is covered here rather than one per
 // shipped package: a web framework producing a server span, an HTTP client
 // producing a client span, a DB-API driver producing a client span with db
-// attributes, the log pipeline, and the command span of the one instrumentor
-// this distribution carries as source.
+// attributes, the log pipeline, and the command span of an asyncclick command.
 //
 // One further case runs the distribution the way the operator does, injected
 // onto PYTHONPATH rather than through opentelemetry-instrument, in an

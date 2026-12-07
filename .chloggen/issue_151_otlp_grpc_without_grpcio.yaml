@@ -1,0 +1,15 @@
+change_type: bug_fix
+
+component: configuration
+
+note: Build the pure-Python gRPC exporter for an ``otlp_grpc`` exporter in a configuration file, instead of failing because ``grpcio`` is not installed
+
+issues: [151]
+
+subtext: |
+  The declarative configuration code imported ``grpc`` only to read its
+  ``Compression`` enum, so every ``otlp_grpc`` exporter raised
+  ``MissingDependencyError`` and the process exported nothing. It now takes
+  ``Compression`` from the gRPC exporter package, which is the pure-Python one
+  in this distribution. ``compression: gzip`` therefore reaches that exporter as
+  its own enum member and is applied.

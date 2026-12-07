@@ -314,8 +314,7 @@ def _create_otlp_grpc_metric_exporter(
     """Create an OTLP gRPC metric exporter from config."""
     try:
         # pylint: disable=import-outside-toplevel,no-name-in-module
-        import grpc  # noqa: PLC0415  # type: ignore[import-untyped]
-
+        from opentelemetry.exporter.otlp.proto.grpc.exporter import Compression  # noqa: PLC0415
         from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import (  # noqa: PLC0415  # type: ignore[import-untyped]
             OTLPMetricExporter,
         )
@@ -325,7 +324,7 @@ def _create_otlp_grpc_metric_exporter(
             feature="otlp_grpc metric exporter",
         ) from exc
 
-    compression = _map_compression(config.compression, grpc.Compression)
+    compression = _map_compression(config.compression, Compression)
     headers = _parse_headers(config.headers, config.headers_list)
     timeout = (config.timeout / 1000.0) if config.timeout is not None else None
     preferred_temporality = _map_temporality(config.temporality_preference)

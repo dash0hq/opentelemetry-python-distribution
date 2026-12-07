@@ -34,6 +34,7 @@ from opentelemetry.configuration import (
     configure_sdk,
     load_config_file,
 )
+from opentelemetry.exporter.otlp._proto.grpc._pygrpc.connection import Deadline
 from opentelemetry.exporter.otlp.proto.grpc.exporter import Compression
 from opentelemetry.metrics import get_meter_provider
 from opentelemetry.propagate import get_global_textmap
@@ -319,6 +320,29 @@ tracer_provider:
     finally:
         exporter.shutdown()
         server.shutdown()
+
+
+def test_a_zero_timeout_leaves_grpc_without_a_deadline(tmp_path: Path) -> None:
+    """A socket rejects an infinite timeout, so the gRPC deadline drops it."""
+    config_file: Path = tmp_path / "otel-config.yaml"
+    config_file.write_text(
+        """
+file_format: "1.0"
+tracer_provider:
+  processors:
+    - simple:
+        exporter:
+          otlp_grpc:
+            timeout: 0
+"""
+    )
+    config = load_config_file(str(config_file))
+    exporter = _create_span_exporter(
+        config.tracer_provider.processors[0].simple.exporter
+    )
+
+    assert Deadline(exporter._timeout).remaining() is None
+    exporter.shutdown()
 
 
 def test_a_valid_file_loads(tmp_path: Path) -> None:

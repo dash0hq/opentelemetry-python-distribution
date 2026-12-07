@@ -15,12 +15,16 @@ tree compares it with the fork rather than with what the previous release did.
 
 from importlib.metadata import requires
 from pathlib import Path
+from sys import modules
 
 import pytest
 from opentelemetry import configuration as public
 from opentelemetry._configuration import _generated_validator
+from opentelemetry._configuration._logger_provider import _create_log_record_exporter
+from opentelemetry._configuration._meter_provider import _create_push_metric_exporter
 from opentelemetry._configuration._propagator import create_propagator
 from opentelemetry._configuration._resource import create_resource
+from opentelemetry._configuration._tracer_provider import _create_span_exporter
 from opentelemetry._configuration.file._loader import _validate_schema
 from opentelemetry._logs import get_logger_provider
 from opentelemetry.configuration import (
@@ -28,6 +32,7 @@ from opentelemetry.configuration import (
     configure_sdk,
     load_config_file,
 )
+from opentelemetry.exporter.otlp.proto.grpc.exporter import Compression
 from opentelemetry.metrics import get_meter_provider
 from opentelemetry.propagate import get_global_textmap
 from opentelemetry.sdk._logs import LoggerProvider
@@ -138,6 +143,29 @@ resource:
 """
 
 
+_OTLP_GRPC_GZIP: str = """
+file_format: "1.0-rc.1"
+tracer_provider:
+  processors:
+    - simple:
+        exporter:
+          otlp_grpc:
+            compression: gzip
+meter_provider:
+  readers:
+    - periodic:
+        exporter:
+          otlp_grpc:
+            compression: gzip
+logger_provider:
+  processors:
+    - simple:
+        exporter:
+          otlp_grpc:
+            compression: gzip
+"""
+
+
 def test_the_public_path_resolves_to_the_private_tree() -> None:
     assert public.configure_sdk.__module__.startswith("opentelemetry._configuration")
     assert public.load_config_file.__module__.startswith("opentelemetry._configuration")
@@ -158,6 +186,37 @@ def test_the_validator_needs_no_third_party_import() -> None:
     }
 
     assert imported == {"decimal", "opentelemetry"}
+
+
+def test_otlp_grpc_builds_the_pure_python_exporters_without_grpcio(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``otlp_grpc`` must not need ``grpcio``, which this distribution omits.
+
+    The compression has to be the pure-Python client's own enum too, since a
+    ``grpcio`` member would never compare equal to it and gzip would be dropped.
+    """
+    monkeypatch.setitem(modules, "grpc", None)
+    config_file: Path = tmp_path / "otel-config.yaml"
+    config_file.write_text(_OTLP_GRPC_GZIP)
+    config = load_config_file(str(config_file))
+
+    exporters = [
+        _create_span_exporter(config.tracer_provider.processors[0].simple.exporter),
+        _create_push_metric_exporter(
+            config.meter_provider.readers[0].periodic.exporter
+        ),
+        _create_log_record_exporter(
+            config.logger_provider.processors[0].simple.exporter
+        ),
+    ]
+
+    for exporter in exporters:
+        assert type(exporter).__module__.startswith(
+            "opentelemetry.exporter.otlp._proto.grpc."
+        )
+        assert exporter._compression is Compression.Gzip
+        exporter.shutdown()
 
 
 def test_a_valid_file_loads(tmp_path: Path) -> None:

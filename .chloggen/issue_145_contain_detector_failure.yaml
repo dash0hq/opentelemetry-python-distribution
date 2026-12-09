@@ -10,7 +10,7 @@ subtext: |
   The resource is built before the tracer, meter and logger providers and
   before the propagator, so a detector that raised left the whole SDK
   unconfigured. A file listing ``container`` on a host without
-  ``opentelemetry-resource-detector-container`` cost the application its
+  ``opentelemetry-resource-detector-containerid`` cost the application its
   traces, metrics, logs and propagation. A detector that cannot be loaded, or
   that raises in ``detect()``, is now logged and skipped, and the detectors
   listed after it still run.

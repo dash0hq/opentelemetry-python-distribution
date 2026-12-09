@@ -160,7 +160,9 @@ Only `telemetry.auto.version` is missing, which the default execution path repor
 Each detector is independent, so list only the ones you want.
 Attributes you declare under `resource.attributes` take precedence over anything a detector reports.
 A detector whose package is not installed is skipped with a warning, and the rest of the file still applies.
-This happens with `container`, which the schema accepts but which needs `opentelemetry-resource-detector-container`, a package this distribution does not ship.
+This happens with `container` unless you install `opentelemetry-resource-detector-containerid`, a package this distribution does not ship.
+A detector that raises while it is created or inside `detect()` is logged and skipped too.
+The specification asks the SDK to propagate that error, and the distribution does not on purpose, because losing one detector costs less than losing all telemetry.
 The Python, Ruby and JavaScript distributions handle the `dash0_*` detectors the same way, though the complete resource still differs between them because the SDKs ship different built-in detectors.
 
 `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS` has no effect here.

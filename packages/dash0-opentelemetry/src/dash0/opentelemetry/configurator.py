@@ -45,6 +45,20 @@ def sdk_configuration_error():
     return _sdk_configuration_error
 
 
+def _shut_down_providers():
+    for provider in (
+        trace.get_tracer_provider(),
+        metrics.get_meter_provider(),
+        _logs.get_logger_provider(),
+    ):
+        shutdown = getattr(provider, "shutdown", None)
+        if shutdown is not None:
+            try:
+                shutdown()
+            except Exception:  # pylint: disable=broad-except
+                _logger.exception("dash0: error shutting down %s", provider)
+
+
 class Dash0Configurator(_OTelSDKConfigurator):
     """Configure the OpenTelemetry SDK for the Dash0 distribution."""
 
@@ -86,6 +100,10 @@ class Dash0Configurator(_OTelSDKConfigurator):
                 "dash0: OpenTelemetry SDK configuration failed, no telemetry will"
                 " be sent and no library will be instrumented"
             )
+            # The SDK sets each global provider before it builds the next
+            # exporter, so the signals set up before the failure would still
+            # export. Shut them down so the message above holds.
+            _shut_down_providers()
             return
 
         bootstrap_span_name = environ.get(DASH0_BOOTSTRAP_SPAN)
@@ -97,17 +115,7 @@ class Dash0Configurator(_OTelSDKConfigurator):
         if is_true(environ.get(DASH0_FLUSH_ON_SIGTERM_SIGINT)):
 
             def _flush_and_reraise(signum, _frame):
-                for provider in (
-                    trace.get_tracer_provider(),
-                    metrics.get_meter_provider(),
-                    _logs.get_logger_provider(),
-                ):
-                    shutdown = getattr(provider, "shutdown", None)
-                    if shutdown is not None:
-                        try:
-                            shutdown()
-                        except Exception:  # pylint: disable=broad-except
-                            _logger.exception("dash0: error shutting down %s", provider)
+                _shut_down_providers()
                 # Restore the default disposition and re-raise so the process
                 # terminates with the expected exit semantics.
                 signal.signal(signum, signal.SIG_DFL)

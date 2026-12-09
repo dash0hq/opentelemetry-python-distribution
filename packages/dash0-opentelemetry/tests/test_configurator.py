@@ -149,3 +149,34 @@ def test_successful_configuration_records_no_error(default_config_file, sdk_call
     Dash0Configurator()._configure()
 
     assert configurator_module.sdk_configuration_error() is None
+
+
+def test_sdk_configuration_failure_shuts_down_providers(
+    default_config_file, monkeypatch
+):
+    shut_down = []
+
+    class Provider:
+        def __init__(self, name):
+            self.name = name
+
+        def shutdown(self):
+            shut_down.append(self.name)
+
+    def raise_error(**_kwargs):
+        raise ValueError("target must be host:port with a numeric port")
+
+    monkeypatch.setattr(sdk_configuration, "_initialize_components", raise_error)
+    monkeypatch.setattr(
+        configurator_module.trace, "get_tracer_provider", lambda: Provider("tracer")
+    )
+    monkeypatch.setattr(
+        configurator_module.metrics, "get_meter_provider", lambda: Provider("meter")
+    )
+    monkeypatch.setattr(
+        configurator_module._logs, "get_logger_provider", lambda: Provider("logger")
+    )
+
+    Dash0Configurator()._configure()
+
+    assert shut_down == ["tracer", "meter", "logger"]

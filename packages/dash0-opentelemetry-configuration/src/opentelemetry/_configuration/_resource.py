@@ -199,26 +199,28 @@ def _run_detectors(
     schema fields like container that require contrib packages, and
     unknown plugin detectors captured in additional_properties — are
     loaded via the ``opentelemetry_resource_detector`` entry point group.
-    Detectors that cannot be loaded are skipped with a warning.
+    Detectors that cannot be loaded are skipped with a warning. A detector
+    that raises is logged and skipped, so the remaining detectors still run,
+    and so does the rest of the SDK configuration.
 
     The detected_attrs dict is updated in-place; later detectors overwrite
     earlier ones for the same key.
     """
-    for field in dataclasses.fields(detector_config):
-        if not field.init:
-            continue
+    requested: list[tuple[str, Any]] = [
+        (field.name, value)
+        for field in dataclasses.fields(detector_config)
+        if field.init and (value := getattr(detector_config, field.name, None)) is not None
+    ]
+    requested.extend(detector_config.additional_properties.items())
 
-        value = getattr(detector_config, field.name, None)
-        if value is None:
-            continue
-        if field.name in _RESOURCE_DETECTOR_REGISTRY:
-            detected_attrs.update(_RESOURCE_DETECTOR_REGISTRY[field.name](value))
-        elif (cls := _load_detector(field.name)) is not None:
-            detected_attrs.update(cls(**(value or {})).detect().attributes)
-
-    for name, plugin_config in detector_config.additional_properties.items():
-        if (cls := _load_detector(name)) is not None:
-            detected_attrs.update(cls(**(plugin_config or {})).detect().attributes)
+    for name, value in requested:
+        try:
+            if name in _RESOURCE_DETECTOR_REGISTRY:
+                detected_attrs.update(_RESOURCE_DETECTOR_REGISTRY[name](value))
+            elif (cls := _load_detector(name)) is not None:
+                detected_attrs.update(cls(**(value or {})).detect().attributes)
+        except Exception:  # pylint: disable=broad-except
+            _logger.exception("Resource detector '%s' failed and will be ignored", name)
 
 
 def _filter_attributes(attrs: dict[str, object], filter_config: IncludeExclude | None) -> dict[str, object]:

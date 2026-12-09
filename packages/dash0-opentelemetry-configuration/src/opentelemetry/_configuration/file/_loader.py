@@ -11,15 +11,15 @@ from pathlib import Path
 from typing import Any
 
 from opentelemetry._configuration._conversion import _dict_to_dataclass
+from opentelemetry._configuration._exceptions import (
+    ConfigurationError,
+    MissingDependencyError,
+)
 from opentelemetry._configuration._generated_validator import (
     validate as _validate_against_schema,
 )
 from opentelemetry._configuration._validation_exceptions import (
     JsonSchemaValueException,
-)
-from opentelemetry._configuration._exceptions import (
-    ConfigurationError,
-    MissingDependencyError,
 )
 from opentelemetry._configuration.file._env_substitution import (
     substitute_env_vars,
@@ -281,9 +281,7 @@ def _validate_schema(data: dict) -> None:
     try:
         _validate_against_schema(data)
     except JsonSchemaValueException as exc:
-        raise ConfigurationError(
-            f"Configuration does not match schema: {exc.message}"
-        ) from exc
+        raise ConfigurationError(f"Configuration does not match schema: {exc.message}") from exc
 
 
 def _validate_file_format(data: dict) -> None:

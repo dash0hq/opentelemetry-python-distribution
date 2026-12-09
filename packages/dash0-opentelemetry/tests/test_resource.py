@@ -520,16 +520,12 @@ def test_a_generic_runner_run_as_a_module_supplies_no_fallback_name(
 
 
 _PROGRAMS_ADDED_FOR_ISSUE_138 = [
-    "airflow",
-    "apache-airflow",
     "chalice",
-    "dagster",
     "fastapi",
     "gradio",
     "litestar",
     "pip",
     "pip3",
-    "prefect",
     "pserve",
     "quart",
     "sanic",
@@ -571,13 +567,10 @@ def test_a_program_that_only_starts_like_pip_or_python_still_names_itself(
 @pytest.mark.parametrize(
     "launcher",
     [
-        "airflow",
         "chalice",
-        "dagster",
         "fastapi",
         "gradio",
         "litestar",
-        "prefect",
         "quart",
         "sanic",
         "streamlit",
@@ -588,6 +581,14 @@ def test_a_launcher_run_as_a_module_supplies_no_fallback_name(monkeypatch, launc
     monkeypatch.setattr(resource_module.sys, "argv", ["-m"])
 
     assert detect_fallback_service_name() is None
+
+
+@pytest.mark.parametrize("program", ["airflow", "apache-airflow", "dagster", "prefect"])
+def test_a_product_that_serves_its_own_api_still_names_itself(monkeypatch, program):
+    """``airflow scheduler`` and ``prefect server start`` are the product itself."""
+    monkeypatch.setattr(resource_module.sys, "argv", [f"/usr/local/bin/{program}"])
+
+    assert detect_fallback_service_name() == program
 
 
 def test_uwsgi_is_recognized_from_the_bare_name_it_puts_in_argv(monkeypatch):

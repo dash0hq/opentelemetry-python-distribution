@@ -98,11 +98,9 @@ This step needs `tomllib` and is therefore skipped on Python 3.10, which predate
 **Generic runners are skipped.**
 A console script such as `gunicorn`, `uvicorn`, `celery` or `flask` launches someone else's application, so its name describes the launcher and its version describes the launcher's release.
 Running `gunicorn myapp:app` therefore does not report `service.name=gunicorn`, and never reports `gunicorn`'s version as `service.version`.
-`fastapi`, `quart`, `litestar`, `sanic`, `gradio`, `streamlit`, `scrapy`, `airflow`, `apache-airflow`, `uwsgi`, `chalice`, `pserve`, `twist`, `twistd`, `dagster` and `prefect` are skipped for the same reason, since each one runs the customer's code in its own process.
-`airflow`, `apache-airflow`, `dagster` and `prefect` also have subcommands that serve the product's own API, such as `airflow api-server` and `prefect server start`.
-Those go through the same console script, so they are skipped too.
-A deployment of Airflow, Dagster or Prefect itself therefore reports `unknown_service:<executable>`.
-Set `OTEL_SERVICE_NAME` on such a deployment.
+`fastapi`, `quart`, `litestar`, `sanic`, `gradio`, `streamlit`, `scrapy`, `uwsgi`, `chalice`, `pserve`, `twist` and `twistd` are skipped for the same reason, since each one runs the customer's code in its own process.
+`airflow`, `apache-airflow`, `dagster` and `prefect` are not skipped, because commands such as `airflow scheduler`, `airflow api-server` and `prefect server start` are the product itself.
+On the official Airflow Helm chart every component, task pods included, runs as `airflow <subcommand>`, so skipping `airflow` would report a whole Airflow install as `unknown_service:<executable>`.
 `mlflow` is not skipped, because no `mlflow` subcommand runs the customer's code in the `mlflow` process.
 `mlflow run` and `mlflow models serve` start child processes, and `mlflow server` serves MLflow's own API.
 The versioned scripts that `pip` and the interpreter install, such as `pip3.12` and `python3.12`, are skipped as well.

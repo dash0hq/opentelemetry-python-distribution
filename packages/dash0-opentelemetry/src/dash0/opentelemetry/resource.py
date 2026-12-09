@@ -50,11 +50,8 @@ _DISTRO_VERSION = "telemetry.distro.version"
 
 _RUNNER_PROGRAMS = frozenset(
     {
-        "airflow",
-        "apache-airflow",
         "celery",
         "chalice",
-        "dagster",
         "daphne",
         "django-admin",
         "dramatiq",
@@ -75,7 +72,6 @@ _RUNNER_PROGRAMS = frozenset(
         "pipenv",
         "pipx",
         "poetry",
-        "prefect",
         "pserve",
         "pytest",
         "python",

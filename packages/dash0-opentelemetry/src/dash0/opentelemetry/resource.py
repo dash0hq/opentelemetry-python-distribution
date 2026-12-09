@@ -51,34 +51,55 @@ _DISTRO_VERSION = "telemetry.distro.version"
 _RUNNER_PROGRAMS = frozenset(
     {
         "celery",
+        "chalice",
         "daphne",
         "django-admin",
         "dramatiq",
+        "fastapi",
         "flask",
+        "gradio",
         "granian",
         "gunicorn",
         "honcho",
         "huey_consumer",
         "hypercorn",
+        "litestar",
         "manage",
         "nox",
         "pdm",
+        "pip",
+        "pip3",
         "pipenv",
         "pipx",
         "poetry",
+        "pserve",
         "pytest",
         "python",
         "python3",
+        "quart",
         "rq",
         "rqworker",
+        "sanic",
+        "scrapy",
+        "streamlit",
         "supervisord",
         "tox",
+        "twist",
+        "twistd",
         "uv",
         "uvicorn",
         "uvx",
+        "uwsgi",
         "waitress-serve",
     }
 )
+
+# pip and the interpreter also install versioned scripts, such as pip3.12 and
+# python3.12, which no console_scripts entry point declares.
+_VERSIONED_RUNNER_PROGRAM = re.compile(r"(?:pip|python)\d+(?:\.\d+)*")
+
+_SOURCE_SCRIPT_SUFFIXES = (".py", ".pyw")
+_WINDOWS_EXECUTABLE_SUFFIX = ".exe"
 
 _ETC_HOSTS = "/etc/hosts"
 _K8S_HOSTS_MARKER = "# Kubernetes-managed hosts file"
@@ -100,6 +121,10 @@ _POD_UID_EXACT = re.compile(_POD_UID_PATTERN)
 _POD_UID_IN_MOUNTINFO = re.compile(
     rf".{re.escape(_POD_MOUNT_MARKER)}(?P<uid>{_POD_UID_PATTERN})(?![0-9a-f-])"
 )
+
+
+def _is_runner_program(name):
+    return name in _RUNNER_PROGRAMS or bool(_VERSIONED_RUNNER_PROGRAM.fullmatch(name))
 
 
 def distribution_resource_attributes(version):
@@ -232,6 +257,9 @@ def detect_fallback_service_name():
     ``python -m gunicorn``, so both are checked. The ``-m`` route is checked
     against the top-level package, since ``python -m flask.cli`` names the same
     runner as ``python -m flask``.
+
+    A ``.py``, ``.pyw`` or ``.exe`` suffix is dropped from the basename before
+    the runner check. Console scripts on Windows end in ``.exe``.
     """
     module = module_run_with_dash_m()
     if module:
@@ -244,9 +272,11 @@ def detect_fallback_service_name():
     if not argv0:
         return None
     name = path.basename(argv0)
-    if name.endswith(".py"):
-        name = name[: -len(".py")]
-    if not name or name.startswith("-") or name in _RUNNER_PROGRAMS:
+    for suffix in (*_SOURCE_SCRIPT_SUFFIXES, _WINDOWS_EXECUTABLE_SUFFIX):
+        if name.endswith(suffix):
+            name = name[: -len(suffix)]
+            break
+    if not name or name.startswith("-") or _is_runner_program(name):
         return None
     return name
 
@@ -266,20 +296,27 @@ def distribution_of_running_program():
     runner are checked, the console script ``gunicorn`` and the module
     ``python -m gunicorn``, the latter against its top-level package.
 
-    Returns ``None`` for a process started as a plain script, which no
-    installed distribution claims.
+    Returns ``None`` for a process started as a plain script ending in
+    ``.py`` or ``.pyw``, which no installed distribution claims. A Windows
+    console script has its ``.exe`` dropped first, so it matches the name of
+    its ``console_scripts`` entry point.
     """
     module = module_run_with_dash_m()
     if module is None:
         script = path.basename(sys.argv[0] if sys.argv else "")
-        if script and not script.endswith(".py") and script not in _RUNNER_PROGRAMS:
-            for distribution in distributions():
-                for entry_point in distribution.entry_points:
-                    if (
-                        entry_point.group == "console_scripts"
-                        and entry_point.name == script
-                    ):
-                        return distribution
+        if script.endswith(_SOURCE_SCRIPT_SUFFIXES):
+            return None
+        if script.endswith(_WINDOWS_EXECUTABLE_SUFFIX):
+            script = script[: -len(_WINDOWS_EXECUTABLE_SUFFIX)]
+        if not script or _is_runner_program(script):
+            return None
+        for distribution in distributions():
+            for entry_point in distribution.entry_points:
+                if (
+                    entry_point.group == "console_scripts"
+                    and entry_point.name == script
+                ):
+                    return distribution
         return None
 
     package = module.partition(".")[0]

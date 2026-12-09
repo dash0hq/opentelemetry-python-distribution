@@ -98,6 +98,10 @@ _RUNNER_PROGRAMS = frozenset(
     }
 )
 
+# pip and the interpreter also install versioned scripts, such as pip3.12 and
+# python3.12, which no console_scripts entry point declares.
+_VERSIONED_RUNNER_PROGRAM = re.compile(r"(?:pip|python)\d+(?:\.\d+)*")
+
 _SOURCE_SCRIPT_SUFFIXES = (".py", ".pyw")
 _WINDOWS_EXECUTABLE_SUFFIX = ".exe"
 
@@ -121,6 +125,10 @@ _POD_UID_EXACT = re.compile(_POD_UID_PATTERN)
 _POD_UID_IN_MOUNTINFO = re.compile(
     rf".{re.escape(_POD_MOUNT_MARKER)}(?P<uid>{_POD_UID_PATTERN})(?![0-9a-f-])"
 )
+
+
+def _is_runner_program(name):
+    return name in _RUNNER_PROGRAMS or bool(_VERSIONED_RUNNER_PROGRAM.fullmatch(name))
 
 
 def distribution_resource_attributes(version):
@@ -272,7 +280,7 @@ def detect_fallback_service_name():
         if name.endswith(suffix):
             name = name[: -len(suffix)]
             break
-    if not name or name.startswith("-") or name in _RUNNER_PROGRAMS:
+    if not name or name.startswith("-") or _is_runner_program(name):
         return None
     return name
 
@@ -304,7 +312,7 @@ def distribution_of_running_program():
             return None
         if script.endswith(_WINDOWS_EXECUTABLE_SUFFIX):
             script = script[: -len(_WINDOWS_EXECUTABLE_SUFFIX)]
-        if not script or script in _RUNNER_PROGRAMS:
+        if not script or _is_runner_program(script):
             return None
         for distribution in distributions():
             for entry_point in distribution.entry_points:

@@ -23,7 +23,9 @@ subtext: |
   ``pip`` and ``pip3`` are added next to the packaging tools already in the
   list, ``pipx``, ``pipenv``, ``poetry``, ``pdm``, ``uv`` and ``uvx``. Under
   the Kubernetes injector, a ``pip install`` in a container reported
-  ``service.name=pip`` with pip's own release.
+  ``service.name=pip`` with pip's own release. The versioned scripts pip and
+  the interpreter install, such as ``pip3.12`` and ``python3.12``, are
+  skipped too.
 
   ``airflow``, ``apache-airflow``, ``dagster`` and ``prefect`` also have
   subcommands that serve the product's own API, such as ``airflow api-server``

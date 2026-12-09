@@ -548,6 +548,26 @@ def test_a_runner_console_script_supplies_no_fallback_name(monkeypatch, program)
     assert detect_fallback_service_name() is None
 
 
+@pytest.mark.parametrize("program", ["pip3.12", "pip3.9", "python3.13"])
+def test_a_versioned_pip_or_python_script_supplies_no_fallback_name(
+    monkeypatch, program
+):
+    monkeypatch.setattr(
+        resource_module.sys, "argv", [f"/usr/local/bin/{program}", "install", "x"]
+    )
+
+    assert detect_fallback_service_name() is None
+
+
+@pytest.mark.parametrize("program", ["pip3x", "python-app", "pipeline3"])
+def test_a_program_that_only_starts_like_pip_or_python_still_names_itself(
+    monkeypatch, program
+):
+    monkeypatch.setattr(resource_module.sys, "argv", [f"/usr/local/bin/{program}"])
+
+    assert detect_fallback_service_name() == program
+
+
 @pytest.mark.parametrize(
     "launcher",
     [

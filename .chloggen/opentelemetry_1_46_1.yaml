@@ -4,59 +4,18 @@ component: distro
 
 note: Move to opentelemetry-api and opentelemetry-sdk 1.46.1 and contrib 0.67b1
 
-issues: [142, 144, 152, 169]
+issues: [152]
 
 subtext: |
-  Applications that declare ``opentelemetry-api`` should move to 1.46.1.
-  An application that keeps 1.45.2 trips the dependency conflict check, and
-  the injected distribution deactivates itself for that process.
-  An application that pins ``typing-extensions`` below 4.12 trips the same
-  check, because ``opentelemetry-instrumentation-asyncclick`` 0.67b1 requires
-  4.12.
-  The ``opentelemetry-instrumentation-sqlalchemy`` 0.67b1 range accepts
-  SQLAlchemy 2.1, so an application on 2.1 gets SQLAlchemy spans again.
-  The same range no longer covers SQLAlchemy below 1.4.3, so an application on
-  SQLAlchemy 1.3 gets no SQLAlchemy spans.
-  ``opentelemetry-instrumentation-asyncclick`` is a dependency again, since
-  0.67b1 accepts wrapt 2.x.
-  After upgrading from 0.4.1, 0.4.2 or 0.4.3 with pip, run
+  Move ``opentelemetry-api`` to 1.46.1. An application that keeps another
+  version, or pins ``typing-extensions`` below 4.12, trips the dependency
+  conflict check, and the injected distribution deactivates itself for that
+  process.
+  SQLAlchemy 2.1 gets spans again. SQLAlchemy below 1.4.3 no longer does.
+  ``opentelemetry-instrumentation-asyncclick`` is a dependency again. After
+  upgrading from 0.4.1 or 0.4.2 with pip, run
   ``pip install --force-reinstall --no-deps opentelemetry-instrumentation-asyncclick==0.67b1``,
-  because removing the old version deletes the files the new dependency
-  installed.
-  Unset ``OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED``. The SDK no longer
-  installs its own logging handler, and with the variable set to ``true`` the
-  logging instrumentation does not install one either, so no standard library
-  log is exported.
-  The configuration file loader now follows the specification for
-  substitution. ``${env:VAR}`` is read like ``${VAR}``, a default also applies
-  to a variable that is set but empty, and a reference such as ``${1API_KEY}``
-  or ``${VAR:?error}`` fails the load instead of staying in the value as text.
-  A ``trace_id_ratio_based`` sampler with a ``ratio`` of ``.nan`` fails with
-  ``Probability must be in range [0.0, 1.0].``.
-  A resource detector the file names but nothing installs is skipped with a
-  warning, instead of failing the load.
-  A ``headers`` entry with a null value is ignored, so it no longer sends an
-  empty header or replaces the ``headers_list`` entry with the same name.
-  An ``otlp_http`` or ``otlp_grpc`` exporter in a configuration file no longer
-  reads ``OTEL_EXPORTER_OTLP_ENDPOINT``, ``OTEL_EXPORTER_OTLP_TIMEOUT``,
-  ``OTEL_EXPORTER_OTLP_COMPRESSION`` or ``OTEL_EXPORTER_OTLP_INSECURE``, and a
-  ``batch`` span processor no longer reads ``OTEL_BSP_*``. Set these in the
-  file instead. A gRPC endpoint without a scheme now uses TLS even when
-  ``OTEL_EXPORTER_OTLP_INSECURE`` is ``true``, so write a plaintext one as
-  ``http://host:4317`` or set ``tls.insecure: true``.
-  An exporter without an ``endpoint`` sends to ``http://localhost:4318`` or
-  ``http://localhost:4317``, as the schema says, one without a ``timeout``
-  waits 10 seconds, and one without ``compression`` sends uncompressed. Set
-  ``endpoint`` and ``compression`` on every exporter in the file.
-  The ``host`` detector now also reports the ``os.*`` attributes.
-  A ``timeout`` of ``0`` now means no limit. It used to mean 10 seconds.
-  The ``tls`` block of an exporter is now applied. Every file it names must be
-  readable at startup, and ``cert_file`` and ``key_file`` must be set together,
-  or the load fails.
-  ``encoding: json`` on an ``otlp_http`` exporter now fails the load, because
-  the distribution does not ship ``opentelemetry-exporter-otlp-json-http``.
-  Remove it or set it to ``protobuf``.
-  ``max_request_size`` on an ``otlp_http`` exporter is ignored with a warning,
-  because the pure-Python exporters do not support it yet.
-
-change_logs: [user]
+  because removing the old version deletes files the new one installed.
+  Unset ``OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED``. With it set to
+  ``true``, the logging instrumentation does not install a handler and the SDK
+  no longer installs its own, so no standard library log is exported.

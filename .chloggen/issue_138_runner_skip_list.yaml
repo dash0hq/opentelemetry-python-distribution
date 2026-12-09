@@ -1,0 +1,38 @@
+change_type: bug_fix
+
+component: resource-detectors
+
+note: Name the application rather than the launcher when it is started with fastapi, quart, litestar, sanic, gradio, streamlit, scrapy, uwsgi, chalice, pserve, twist or twistd
+
+issues: [138]
+
+subtext: |
+  The service name detector skips launchers, console scripts that run someone
+  else's application, and reports the application instead. Twelve launchers
+  were missing from that list, so ``fastapi run main.py`` reported
+  ``service.name=fastapi`` with FastAPI's own release as ``service.version``.
+  Every deployment started that way showed up as one service, and the
+  detected name won over the application's own ``pyproject.toml`` and over the
+  SDK's ``unknown_service:python3``.
+
+  The entrypoint basename now drops ``.exe`` and ``.pyw`` as well as ``.py``.
+  On Windows a console script is installed as ``uvicorn.exe``, which matched
+  nothing in the skip list and no ``console_scripts`` entry point, so
+  ``uvicorn.exe`` was reported as the service.
+
+  ``pip`` and ``pip3`` are added next to the packaging tools already in the
+  list, ``pipx``, ``pipenv``, ``poetry``, ``pdm``, ``uv`` and ``uvx``. Under
+  the Kubernetes injector, a ``pip install`` in a container reported
+  ``service.name=pip`` with pip's own release. The versioned scripts pip and
+  the interpreter install, such as ``pip3.12`` and ``python3.12``, are
+  skipped too.
+
+  ``airflow``, ``apache-airflow``, ``dagster`` and ``prefect`` are not
+  skipped, because ``airflow scheduler``, ``airflow api-server`` and
+  ``prefect server start`` are the product itself.
+
+  ``mlflow`` is not skipped. No ``mlflow`` subcommand runs the customer's code
+  in the ``mlflow`` process. ``mlflow run`` and ``mlflow models serve`` start
+  child processes, and ``mlflow server`` serves MLflow's own API.
+
+change_logs: [user]

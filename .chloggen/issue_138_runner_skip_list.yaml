@@ -7,35 +7,34 @@ note: Name the application rather than the launcher when it is started with fast
 issues: [138]
 
 subtext: |
-  The service-name detector skips a launcher, a console script that runs
-  someone else's application, and reports the application instead. Sixteen
-  launcher names were missing from that list, so ``fastapi run main.py``
-  reported ``service.name=fastapi`` and carried FastAPI's own release as
-  ``service.version``. Every deployment started that way collapsed into a
-  single service, and the detected name beat both the application's own
-  ``pyproject.toml`` and the SDK's honest ``unknown_service:python3``.
+  The service name detector skips launchers, console scripts that run someone
+  else's application, and reports the application instead. Sixteen launchers
+  were missing from that list, so ``fastapi run main.py`` reported
+  ``service.name=fastapi`` with FastAPI's own release as ``service.version``.
+  Every deployment started that way showed up as one service, and the
+  detected name won over the application's own ``pyproject.toml`` and over the
+  SDK's ``unknown_service:python3``.
 
   The entrypoint basename now drops ``.exe`` and ``.pyw`` as well as ``.py``.
   On Windows a console script is installed as ``uvicorn.exe``, which matched
-  no entry in the skip list and no ``console_scripts`` entry point either, so
-  the list did nothing there and ``uvicorn.exe`` was reported as the service.
+  nothing in the skip list and no ``console_scripts`` entry point, so
+  ``uvicorn.exe`` was reported as the service.
 
-  ``pip`` and ``pip3`` join the packaging tools the list already held,
-  ``pipx``, ``pipenv``, ``poetry``, ``pdm``, ``uv`` and ``uvx``. Under the
-  Kubernetes injector a ``pip install`` in a container reported
+  ``pip`` and ``pip3`` are added next to the packaging tools already in the
+  list, ``pipx``, ``pipenv``, ``poetry``, ``pdm``, ``uv`` and ``uvx``. Under
+  the Kubernetes injector, a ``pip install`` in a container reported
   ``service.name=pip`` with pip's own release.
 
-  ``airflow``, ``apache-airflow``, ``dagster`` and ``prefect`` also carry
+  ``airflow``, ``apache-airflow``, ``dagster`` and ``prefect`` also have
   subcommands that serve the product's own API, such as ``airflow api-server``
-  and ``prefect server start``. One console script covers both kinds of
-  subcommand, so the skip applies to both. A deployment of Airflow, Dagster or
-  Prefect itself used to report the product's own distribution name and now
-  reports ``unknown_service:<executable>``, so set ``OTEL_SERVICE_NAME`` on
-  those workloads.
+  and ``prefect server start``. Both kinds of subcommand go through the same
+  console script, so both are skipped. A deployment of Airflow, Dagster or
+  Prefect itself used to report the product's distribution name and now
+  reports ``unknown_service:<executable>``. Set ``OTEL_SERVICE_NAME`` on those
+  workloads.
 
-  ``mlflow`` is deliberately not skipped. No ``mlflow`` subcommand runs the
-  customer's code in the ``mlflow`` process: ``mlflow run`` and ``mlflow
-  models serve`` start child processes, and ``mlflow server`` serves MLflow's
-  own API.
+  ``mlflow`` is not skipped. No ``mlflow`` subcommand runs the customer's code
+  in the ``mlflow`` process. ``mlflow run`` and ``mlflow models serve`` start
+  child processes, and ``mlflow server`` serves MLflow's own API.
 
 change_logs: [user]

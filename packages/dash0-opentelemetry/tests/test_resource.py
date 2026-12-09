@@ -579,7 +579,7 @@ def test_uwsgi_is_recognized_from_the_bare_name_it_puts_in_argv(monkeypatch):
 
 @_needs_tomllib
 def test_fastapi_run_names_the_application_and_not_fastapi(monkeypatch, tmp_path):
-    """``fastapi run main.py`` named the service after FastAPI's own release."""
+    """``fastapi run main.py`` used to report ``fastapi`` and FastAPI's version."""
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "checkout-service"\nversion = "2.4.0"\n', encoding="utf8"
     )
@@ -615,14 +615,14 @@ def test_a_django_manage_script_supplies_no_fallback_name(monkeypatch):
 def test_a_runner_installed_as_a_windows_executable_supplies_no_fallback_name(
     monkeypatch, script
 ):
-    """``uvicorn.exe`` used to become the service name, defeating the list."""
+    """``uvicorn.exe`` used to become the service name."""
     monkeypatch.setattr(resource_module.sys, "argv", [f"/opt/venv/Scripts/{script}"])
 
     assert detect_fallback_service_name() is None
 
 
 def test_a_runner_installed_as_a_windows_executable_claims_no_distribution(monkeypatch):
-    """The ``.exe`` comes off before the runner check, or the scan matches uvicorn."""
+    """``.exe`` is dropped before the runner check, or the scan matches uvicorn."""
     monkeypatch.setattr(resource_module.sys, "argv", ["/opt/venv/Scripts/uvicorn.exe"])
     monkeypatch.setattr(
         resource_module,
@@ -634,7 +634,7 @@ def test_a_runner_installed_as_a_windows_executable_claims_no_distribution(monke
 
 
 def test_a_windows_console_script_still_names_the_distribution(monkeypatch):
-    """The entry point is declared as ``checkout``, so ``.exe`` has to come off."""
+    """The entry point is named ``checkout``, so ``.exe`` has to be dropped."""
     monkeypatch.setattr(resource_module.sys, "argv", ["/opt/venv/Scripts/checkout.exe"])
     monkeypatch.setattr(
         resource_module,

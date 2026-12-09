@@ -254,8 +254,8 @@ def detect_fallback_service_name():
     against the top-level package, since ``python -m flask.cli`` names the same
     runner as ``python -m flask``.
 
-    Any of ``.py``, ``.pyw`` and ``.exe`` comes off the basename before the
-    runner check, which is what a Windows entrypoint carries.
+    A ``.py``, ``.pyw`` or ``.exe`` suffix is dropped from the basename before
+    the runner check. Console scripts on Windows end in ``.exe``.
     """
     module = module_run_with_dash_m()
     if module:
@@ -292,11 +292,10 @@ def distribution_of_running_program():
     runner are checked, the console script ``gunicorn`` and the module
     ``python -m gunicorn``, the latter against its top-level package.
 
-    Returns ``None`` for a process started as a plain script, which no
-    installed distribution claims, and for one started from a source script
-    ending in ``.py`` or ``.pyw``. The ``.exe`` of a Windows console script
-    comes off first, leaving the name its ``console_scripts`` entry point
-    declares.
+    Returns ``None`` for a process started as a plain script ending in
+    ``.py`` or ``.pyw``, which no installed distribution claims. A Windows
+    console script has its ``.exe`` dropped first, so it matches the name of
+    its ``console_scripts`` entry point.
     """
     module = module_run_with_dash_m()
     if module is None:

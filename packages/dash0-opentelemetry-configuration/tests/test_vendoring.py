@@ -246,7 +246,9 @@ def test_otlp_grpc_builds_the_pure_python_exporters_without_grpcio(
         exporter.shutdown()
 
 
-def test_otlp_http_builds_the_pure_python_exporters(tmp_path: Path) -> None:
+def test_otlp_http_builds_the_pure_python_exporters(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     """The pure-Python HTTP exporters predate ``max_request_size``.
 
     Upstream 1.46 passes it to every ``otlp_http`` exporter, and these exporters
@@ -273,6 +275,16 @@ def test_otlp_http_builds_the_pure_python_exporters(tmp_path: Path) -> None:
             "opentelemetry.exporter.otlp._proto.http."
         )
         exporter.shutdown(timeout_millis=1000)
+
+    assert sorted(
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("max_request_size")
+    ) == [
+        f"max_request_size is not yet supported for otlp_http exporter for {signal} "
+        "and will be ignored."
+        for signal in ("logs", "metrics", "spans")
+    ]
 
 
 class _AcceptEveryExport(BaseHTTPRequestHandler):

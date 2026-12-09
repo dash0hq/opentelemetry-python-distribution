@@ -1724,12 +1724,18 @@ class TestInitializationFailure(unittest.TestCase):
         os.environ.update(self.original_env)
         sys.path = self.original_sys_path.copy()
 
-    def run_script_with_initialize(self, initialize_side_effect=None):
+    def run_script_with_initialize(
+        self, initialize_side_effect=None, sdk_configuration_error=None
+    ):
         """Execute the script far enough to reach initialize(), returning the
         stderr text and the initialize mock."""
         mock_site = "/mock/site-packages"
         os.environ["PYTHONPATH"] = mock_site
         modules = mocked_opentelemetry_modules()
+        if sdk_configuration_error is not None:
+            modules["dash0.opentelemetry.configurator"] = Mock(
+                sdk_configuration_error=Mock(return_value=sdk_configuration_error)
+            )
         initialize = auto_instrumentation_mock(modules).initialize
         if initialize_side_effect is not None:
             initialize.side_effect = initialize_side_effect
@@ -1781,6 +1787,20 @@ class TestInitializationFailure(unittest.TestCase):
         self.assertEqual(
             os.environ.get("PYTHON_AUTO_INSTRUMENTATION_AGENT_PATH_PREFIX"), ""
         )
+
+    def test_configurator_failure_is_reported_and_deactivates(self):
+        """The configurator catches its own failure, so initialize() returns
+        normally. The script must still treat it as a failed start-up."""
+        output, _ = self.run_script_with_initialize(
+            sdk_configuration_error=ValueError("target must be host:port")
+        )
+        self.assertIn(
+            '"level": "warn", "message": "cannot auto-instrument Python process:'
+            " error when importing/initializing the Python OpenTelemetry"
+            " auto-instrumentation: ValueError: target must be host:port",
+            output,
+        )
+        self.assertEqual(os.environ.get("PYTHONPATH"), "")
 
 
 if __name__ == "__main__":

@@ -490,6 +490,13 @@ def import_distro():
             # opentelemetry-instrumentation 0.55b0, and this distribution pins
             # 0.65b0.
             auto_instrumentation.initialize(swallow_exceptions=False)
+            # The Dash0 configurator catches its own failure, raise it here so
+            # this script still deactivates and logs why. The module is looked
+            # up instead of imported, it is absent if the Dash0 distro did not
+            # load.
+            configurator = sys.modules.get("dash0.opentelemetry.configurator")
+            if configurator is not None and configurator.sdk_configuration_error() is not None:
+                raise configurator.sdk_configuration_error()
         except Exception as e:
             _self_deactivate(current_site)
             _log_cannot_auto_instrument_warning(

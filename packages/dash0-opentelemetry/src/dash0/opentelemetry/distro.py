@@ -51,6 +51,7 @@ from ._environment_variables import (
     OTEL_TRACES_EXPORTER,
     OTEL_TRACES_SAMPLER,
 )
+from .configurator import sdk_configuration_error
 from .resource import apply_detected_resource_attributes
 from .settings import evaluate_gate
 from .version import __version__
@@ -256,7 +257,7 @@ class Dash0Distro(BaseDistro):
 
     def load_instrumentor(self, entry_point, **kwargs):
         enabled, _ = evaluate_gate()
-        if not enabled:
+        if not enabled or sdk_configuration_error() is not None:
             return
         if entry_point.name in _DISABLED_INSTRUMENTORS:
             _logger.debug(

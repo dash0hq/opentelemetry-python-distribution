@@ -37,11 +37,33 @@ from .settings import declarative_config_in_effect, evaluate_gate, is_true
 
 _logger = getLogger(__name__)
 
+_sdk_configuration_error = None
+
+
+def sdk_configuration_error():
+    """Return the exception that stopped SDK configuration, or ``None``."""
+    return _sdk_configuration_error
+
+
+def _shut_down_providers():
+    for provider in (
+        trace.get_tracer_provider(),
+        metrics.get_meter_provider(),
+        _logs.get_logger_provider(),
+    ):
+        shutdown = getattr(provider, "shutdown", None)
+        if shutdown is not None:
+            try:
+                shutdown()
+            except Exception:  # pylint: disable=broad-except
+                _logger.exception("dash0: error shutting down %s", provider)
+
 
 class Dash0Configurator(_OTelSDKConfigurator):
     """Configure the OpenTelemetry SDK for the Dash0 distribution."""
 
     def _configure(self, **kwargs):
+        global _sdk_configuration_error
         enabled, reason = evaluate_gate()
         if not enabled:
             _logger.debug(
@@ -50,20 +72,39 @@ class Dash0Configurator(_OTelSDKConfigurator):
             )
             return
 
-        if declarative_config_in_effect() and not environ.get(OTEL_CONFIG_FILE):
-            # Load the file directly rather than setting OTEL_CONFIG_FILE, so
-            # child processes, including other languages' agents, never inherit
-            # a path to the Python file. Imported here, as the SDK does, so the
-            # environment-variable path skips the import.
-            from opentelemetry.configuration import configure_sdk, load_config_file
+        try:
+            if declarative_config_in_effect() and not environ.get(OTEL_CONFIG_FILE):
+                # Load the file directly rather than setting OTEL_CONFIG_FILE, so
+                # child processes, including other languages' agents, never
+                # inherit a path to the Python file. Imported here, as the SDK
+                # does, so the environment-variable path skips the import.
+                from opentelemetry.configuration import (
+                    configure_sdk,
+                    load_config_file,
+                )
 
-            default_config_file = settings._DEFAULT_CONFIG_FILE
-            _logger.debug(
-                "dash0: %s is not set; using %s", OTEL_CONFIG_FILE, default_config_file
+                default_config_file = settings._DEFAULT_CONFIG_FILE
+                _logger.debug(
+                    "dash0: %s is not set; using %s",
+                    OTEL_CONFIG_FILE,
+                    default_config_file,
+                )
+                configure_sdk(load_config_file(default_config_file))
+            else:
+                super()._configure(**kwargs)
+        except Exception as error:  # pylint: disable=broad-except
+            # The caller may re-raise into the application, so catch it here.
+            # The distro reads the recorded error and loads no instrumentor.
+            _sdk_configuration_error = error
+            _logger.exception(
+                "dash0: OpenTelemetry SDK configuration failed, no telemetry will"
+                " be sent and no library will be instrumented"
             )
-            configure_sdk(load_config_file(default_config_file))
-        else:
-            super()._configure(**kwargs)
+            # The SDK sets each global provider before it builds the next
+            # exporter, so the signals set up before the failure would still
+            # export. Shut them down so the message above holds.
+            _shut_down_providers()
+            return
 
         bootstrap_span_name = environ.get(DASH0_BOOTSTRAP_SPAN)
         if bootstrap_span_name:
@@ -74,17 +115,7 @@ class Dash0Configurator(_OTelSDKConfigurator):
         if is_true(environ.get(DASH0_FLUSH_ON_SIGTERM_SIGINT)):
 
             def _flush_and_reraise(signum, _frame):
-                for provider in (
-                    trace.get_tracer_provider(),
-                    metrics.get_meter_provider(),
-                    _logs.get_logger_provider(),
-                ):
-                    shutdown = getattr(provider, "shutdown", None)
-                    if shutdown is not None:
-                        try:
-                            shutdown()
-                        except Exception:  # pylint: disable=broad-except
-                            _logger.exception("dash0: error shutting down %s", provider)
+                _shut_down_providers()
                 # Restore the default disposition and re-raise so the process
                 # terminates with the expected exit semantics.
                 signal.signal(signum, signal.SIG_DFL)

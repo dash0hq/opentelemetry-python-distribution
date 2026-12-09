@@ -35,6 +35,7 @@ def _clean_env(monkeypatch):
         monkeypatch.setenv(variable, "")
         monkeypatch.delenv(variable)
     monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
+    monkeypatch.setattr(configurator_module, "_sdk_configuration_error", None)
 
 
 @pytest.fixture
@@ -88,9 +89,11 @@ def test_explicit_missing_config_file_is_honored(
     configured = []
     monkeypatch.setattr(configuration, "configure_sdk", configured.append)
 
-    with pytest.raises(ConfigurationError, match="missing.yaml"):
-        Dash0Configurator()._configure()
+    Dash0Configurator()._configure()
 
+    error = configurator_module.sdk_configuration_error()
+    assert isinstance(error, ConfigurationError)
+    assert "missing.yaml" in str(error)
     assert configured == []
 
 
@@ -120,3 +123,60 @@ def test_environment_variables_configure_sdk_without_any_config_file(
     assert sdk_calls["loaded"] == []
     assert sdk_calls["from_environment"] == 1
     assert OTEL_CONFIG_FILE not in configurator_module.environ
+
+
+def test_sdk_configuration_failure_is_caught_and_recorded(
+    default_config_file, monkeypatch, caplog
+):
+    error = ValueError("target must be host:port with a numeric port")
+
+    def raise_error(**_kwargs):
+        raise error
+
+    monkeypatch.setattr(sdk_configuration, "_initialize_components", raise_error)
+    bootstrap_spans = []
+    monkeypatch.setenv(DASH0_BOOTSTRAP_SPAN, "startup")
+    monkeypatch.setattr(configurator_module.trace, "get_tracer", bootstrap_spans.append)
+
+    Dash0Configurator()._configure()
+
+    assert configurator_module.sdk_configuration_error() is error
+    assert "SDK configuration failed" in caplog.text
+    assert bootstrap_spans == []
+
+
+def test_successful_configuration_records_no_error(default_config_file, sdk_calls):
+    Dash0Configurator()._configure()
+
+    assert configurator_module.sdk_configuration_error() is None
+
+
+def test_sdk_configuration_failure_shuts_down_providers(
+    default_config_file, monkeypatch
+):
+    shut_down = []
+
+    class Provider:
+        def __init__(self, name):
+            self.name = name
+
+        def shutdown(self):
+            shut_down.append(self.name)
+
+    def raise_error(**_kwargs):
+        raise ValueError("target must be host:port with a numeric port")
+
+    monkeypatch.setattr(sdk_configuration, "_initialize_components", raise_error)
+    monkeypatch.setattr(
+        configurator_module.trace, "get_tracer_provider", lambda: Provider("tracer")
+    )
+    monkeypatch.setattr(
+        configurator_module.metrics, "get_meter_provider", lambda: Provider("meter")
+    )
+    monkeypatch.setattr(
+        configurator_module._logs, "get_logger_provider", lambda: Provider("logger")
+    )
+
+    Dash0Configurator()._configure()
+
+    assert shut_down == ["tracer", "meter", "logger"]

@@ -1,0 +1,18 @@
+change_type: enhancement
+
+component: distro
+
+note: Catch a failed SDK configuration in the configurator and skip loading instrumentors after it
+
+issues: [226]
+
+subtext: |
+  An exporter that rejects its endpoint during SDK configuration, such as the
+  gRPC exporter with ``http://collector:notaport``, used to raise out of the
+  configurator. The application kept running only because the caller logged
+  the exception. Now the configurator logs it once and shuts down the
+  providers the SDK had already set up, so no signal is exported. The distro
+  loads no instrumentor, and the injected ``sitecustomize.py`` still
+  deactivates and logs the error.
+
+change_logs: []

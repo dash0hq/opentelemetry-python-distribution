@@ -1,6 +1,7 @@
 import os
 
 import pytest
+from dash0.opentelemetry import configurator as configurator_module
 from dash0.opentelemetry import distro as distro_module
 from dash0.opentelemetry._environment_variables import (
     DASH0_DISABLE,
@@ -381,6 +382,22 @@ def test_load_instrumentor_skips_when_disabled():
     # Distribution is disabled (no collector endpoint) → load_instrumentor is a
     # no-op and never touches the entry point.
     Dash0Distro().load_instrumentor(_FakeEntryPoint("any", _must_not_run))
+
+
+def test_load_instrumentor_skips_after_sdk_configuration_failed(monkeypatch):
+    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
+    monkeypatch.setattr(
+        configurator_module, "_sdk_configuration_error", ValueError("bad endpoint")
+    )
+
+    loaded = []
+
+    Dash0Distro().load_instrumentor(
+        _FakeEntryPoint("any", lambda: loaded.append("any"))
+    )
+
+    # load_instrumentor logs and swallows exceptions, so a raise would not fail.
+    assert loaded == []
 
 
 @pytest.mark.parametrize(

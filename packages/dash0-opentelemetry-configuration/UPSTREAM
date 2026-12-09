@@ -1,4 +1,4 @@
 repository = https://github.com/dash0hq/opentelemetry-python
-branch = contain-detector-failures-1.46.1
-commit = beee103b64751424df995e8e486493c21e20a956
+branch = dash0-v1.46.1
+commit = b4c240b8b473f63c7396b0973eea1383112bd3b5
 source = opentelemetry-configuration/src/opentelemetry/configuration

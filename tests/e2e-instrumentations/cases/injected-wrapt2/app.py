@@ -1,8 +1,8 @@
 """Exercise the injected tree from an application that has wrapt 2.x installed.
 
 The application runs sqlite3 statements inside an asyncclick command, so one
-process covers an instrumentation installed as a dependency and the one carried
-as source, both against the wrapt the application brought.
+process covers the sqlite3 and asyncclick instrumentations, both against the
+wrapt the application brought.
 """
 
 from sqlite3 import Connection, connect

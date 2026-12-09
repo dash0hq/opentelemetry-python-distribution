@@ -1,9 +1,4 @@
-"""Exercise the vendored asyncclick instrumentation and exit.
-
-This is the only case whose instrumentor ships as source inside
-``dash0-opentelemetry`` rather than as an ``opentelemetry-instrumentation-*``
-dependency.
-"""
+"""Exercise the asyncclick instrumentation and exit."""
 
 from asyncclick import command, echo, option
 

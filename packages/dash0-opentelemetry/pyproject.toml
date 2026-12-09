@@ -31,17 +31,17 @@ classifiers = [
 # its own versions of those libraries.
 dependencies = [
   # --- OpenTelemetry packages ---
-  "opentelemetry-api == 1.45.2",
-  "opentelemetry-sdk == 1.45.2",
-  "opentelemetry-instrumentation == 0.66b2",
-  "opentelemetry-semantic-conventions == 0.66b2",
+  "opentelemetry-api == 1.46.1",
+  "opentelemetry-sdk == 1.46.1",
+  "opentelemetry-instrumentation == 0.67b1",
+  "opentelemetry-semantic-conventions == 0.67b1",
   # Pure-Python OTLP exporters (no native dependencies), vendored in this
   # workspace from open-telemetry/opentelemetry-packaging under Dash0-owned
   # distribution names (import paths and entry points stay upstream-shaped).
   # Published on both the Dash0 package index and public PyPI.
   "dash0-opentelemetry-exporter-otlp-pyproto-http == 1.44.0.post3",
-  "dash0-opentelemetry-exporter-otlp-pyproto-grpc == 1.44.0.post2",
-  "dash0-opentelemetry-configuration == 0.66b2.post2",
+  "dash0-opentelemetry-exporter-otlp-pyproto-grpc == 1.44.0.post3",
+  "dash0-opentelemetry-configuration == 0.67b1",
   "pyyaml >=5.1",
 
   # --- Curated instrumentation set ---
@@ -54,55 +54,56 @@ dependencies = [
   # Deliberately not shipped: opentelemetry-exporter-prometheus,
   # opentelemetry-propagator-ot-trace, and
   # opentelemetry-instrumentation-aws-lambda.
-  "opentelemetry-instrumentation-aio-pika == 0.66b2",
-  "opentelemetry-instrumentation-aiohttp-client == 0.66b2",
-  "opentelemetry-instrumentation-aiohttp-server == 0.66b2",
-  "opentelemetry-instrumentation-aiokafka == 0.66b2",
-  "opentelemetry-instrumentation-aiopg == 0.66b2",
-  "opentelemetry-instrumentation-asgi == 0.66b2",
-  "opentelemetry-instrumentation-asyncio == 0.66b2",
-  "opentelemetry-instrumentation-asyncpg == 0.66b2",
-  "opentelemetry-instrumentation-boto3sqs == 0.66b2",
-  "opentelemetry-instrumentation-botocore == 0.66b2",
-  "opentelemetry-instrumentation-cassandra == 0.66b2",
-  "opentelemetry-instrumentation-celery == 0.66b2",
-  "opentelemetry-instrumentation-click == 0.66b2",
-  "opentelemetry-instrumentation-confluent-kafka == 0.66b2",
-  "opentelemetry-instrumentation-dbapi == 0.66b2",
-  "opentelemetry-instrumentation-django == 0.66b2",
-  "opentelemetry-instrumentation-exceptions == 0.66b2",
-  "opentelemetry-instrumentation-falcon == 0.66b2",
-  "opentelemetry-instrumentation-fastapi == 0.66b2",
-  "opentelemetry-instrumentation-flask == 0.66b2",
-  "opentelemetry-instrumentation-grpc == 0.66b2",
-  "opentelemetry-instrumentation-httpx == 0.66b2",
-  "opentelemetry-instrumentation-jinja2 == 0.66b2",
-  "opentelemetry-instrumentation-kafka-python == 0.66b2",
-  "opentelemetry-instrumentation-logging == 0.66b2",
-  "opentelemetry-instrumentation-mysql == 0.66b2",
-  "opentelemetry-instrumentation-mysqlclient == 0.66b2",
-  "opentelemetry-instrumentation-pika == 0.66b2",
-  "opentelemetry-instrumentation-psycopg == 0.66b2",
-  "opentelemetry-instrumentation-psycopg2 == 0.66b2",
-  "opentelemetry-instrumentation-pymemcache == 0.66b2",
-  "opentelemetry-instrumentation-pymongo == 0.66b2",
-  "opentelemetry-instrumentation-pymssql == 0.66b2",
-  "opentelemetry-instrumentation-pymysql == 0.66b2",
-  "opentelemetry-instrumentation-pyramid == 0.66b2",
-  "opentelemetry-instrumentation-redis == 0.66b2",
-  "opentelemetry-instrumentation-remoulade == 0.66b2",
-  "opentelemetry-instrumentation-requests == 0.66b2",
-  "opentelemetry-instrumentation-sqlalchemy == 0.66b2",
-  "opentelemetry-instrumentation-sqlite3 == 0.66b2",
-  "opentelemetry-instrumentation-starlette == 0.66b2",
-  "opentelemetry-instrumentation-structlog == 0.66b2",
-  "opentelemetry-instrumentation-system-metrics == 0.66b2",
-  "opentelemetry-instrumentation-threading == 0.66b2",
-  "opentelemetry-instrumentation-tornado == 0.66b2",
-  "opentelemetry-instrumentation-tortoiseorm == 0.66b2",
-  "opentelemetry-instrumentation-urllib == 0.66b2",
-  "opentelemetry-instrumentation-urllib3 == 0.66b2",
-  "opentelemetry-instrumentation-wsgi == 0.66b2",
+  "opentelemetry-instrumentation-aio-pika == 0.67b1",
+  "opentelemetry-instrumentation-aiohttp-client == 0.67b1",
+  "opentelemetry-instrumentation-aiohttp-server == 0.67b1",
+  "opentelemetry-instrumentation-aiokafka == 0.67b1",
+  "opentelemetry-instrumentation-aiopg == 0.67b1",
+  "opentelemetry-instrumentation-asgi == 0.67b1",
+  "opentelemetry-instrumentation-asyncclick == 0.67b1",
+  "opentelemetry-instrumentation-asyncio == 0.67b1",
+  "opentelemetry-instrumentation-asyncpg == 0.67b1",
+  "opentelemetry-instrumentation-boto3sqs == 0.67b1",
+  "opentelemetry-instrumentation-botocore == 0.67b1",
+  "opentelemetry-instrumentation-cassandra == 0.67b1",
+  "opentelemetry-instrumentation-celery == 0.67b1",
+  "opentelemetry-instrumentation-click == 0.67b1",
+  "opentelemetry-instrumentation-confluent-kafka == 0.67b1",
+  "opentelemetry-instrumentation-dbapi == 0.67b1",
+  "opentelemetry-instrumentation-django == 0.67b1",
+  "opentelemetry-instrumentation-exceptions == 0.67b1",
+  "opentelemetry-instrumentation-falcon == 0.67b1",
+  "opentelemetry-instrumentation-fastapi == 0.67b1",
+  "opentelemetry-instrumentation-flask == 0.67b1",
+  "opentelemetry-instrumentation-grpc == 0.67b1",
+  "opentelemetry-instrumentation-httpx == 0.67b1",
+  "opentelemetry-instrumentation-jinja2 == 0.67b1",
+  "opentelemetry-instrumentation-kafka-python == 0.67b1",
+  "opentelemetry-instrumentation-logging == 0.67b1",
+  "opentelemetry-instrumentation-mysql == 0.67b1",
+  "opentelemetry-instrumentation-mysqlclient == 0.67b1",
+  "opentelemetry-instrumentation-pika == 0.67b1",
+  "opentelemetry-instrumentation-psycopg == 0.67b1",
+  "opentelemetry-instrumentation-psycopg2 == 0.67b1",
+  "opentelemetry-instrumentation-pymemcache == 0.67b1",
+  "opentelemetry-instrumentation-pymongo == 0.67b1",
+  "opentelemetry-instrumentation-pymssql == 0.67b1",
+  "opentelemetry-instrumentation-pymysql == 0.67b1",
+  "opentelemetry-instrumentation-pyramid == 0.67b1",
+  "opentelemetry-instrumentation-redis == 0.67b1",
+  "opentelemetry-instrumentation-remoulade == 0.67b1",
+  "opentelemetry-instrumentation-requests == 0.67b1",
+  "opentelemetry-instrumentation-sqlalchemy == 0.67b1",
+  "opentelemetry-instrumentation-sqlite3 == 0.67b1",
+  "opentelemetry-instrumentation-starlette == 0.67b1",
+  "opentelemetry-instrumentation-structlog == 0.67b1",
+  "opentelemetry-instrumentation-system-metrics == 0.67b1",
+  "opentelemetry-instrumentation-threading == 0.67b1",
+  "opentelemetry-instrumentation-tornado == 0.67b1",
+  "opentelemetry-instrumentation-tortoiseorm == 0.67b1",
+  "opentelemetry-instrumentation-urllib == 0.67b1",
+  "opentelemetry-instrumentation-urllib3 == 0.67b1",
+  "opentelemetry-instrumentation-wsgi == 0.67b1",
   # GenAI instrumentations release on their own version train, not the contrib
   # one. The 2.x line of -vertexai is upstream contrib's; the 0.x line under the
   # same PyPI name belongs to Traceloop's openllmetry — never pin below 2.0b0.
@@ -111,7 +112,7 @@ dependencies = [
   "opentelemetry-instrumentation-openai-v2 == 2.3b0",
   "opentelemetry-instrumentation-vertexai == 2.2b0",
   "opentelemetry-util-genai == 0.2b0",
-  "opentelemetry-util-http == 0.66b2",
+  "opentelemetry-util-http == 0.67b1",
   # Shipped on top of the upstream auto-instrumentation list, which only
   # covers instrumentations: the X-Ray propagator was always part of the Dash0
   # operator's instrumentation image.
@@ -134,7 +135,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-instruments = ["asyncclick ~= 8.0"]
 # The support-library versions this release is validated against. A build of
 # an injected tree installs dash0-opentelemetry[pinned], so the tree it ships
 # is exactly the one spelled out in this file, with no version left to
@@ -158,13 +158,8 @@ dash0_distribution = "dash0.opentelemetry.resource:Dash0DistributionResourceDete
 dash0_kubernetes = "dash0.opentelemetry.resource:Dash0KubernetesResourceDetector"
 dash0_service_name = "dash0.opentelemetry.resource:Dash0ServiceNameResourceDetector"
 
-[project.entry-points.opentelemetry_instrumentor]
-asyncclick = "opentelemetry.instrumentation.asyncclick:AsyncClickInstrumentor"
-
 [dependency-groups]
 dev = [
-  "anyio>=4.0",
-  "asyncclick~=8.0",
   "pytest>=9.2.0",
 ]
 
@@ -172,4 +167,4 @@ dev = [
 path = "src/dash0/opentelemetry/version.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/dash0", "src/opentelemetry"]
+packages = ["src/dash0"]

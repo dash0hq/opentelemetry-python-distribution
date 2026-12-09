@@ -20,15 +20,10 @@ from importlib.metadata import PackageNotFoundError, distribution, requires, ver
 
 from dash0.opentelemetry.injector._packaging.requirements import Requirement
 from opentelemetry.instrumentation import bootstrap_gen
-from opentelemetry.instrumentation.asyncclick.version import (
-    __version__ as asyncclick_instrumentation_version,
-)
 
 _DISTRO = "dash0-opentelemetry"
 
-VENDORED_INSTRUMENTATIONS: dict[str, str] = {
-    "opentelemetry-instrumentation-asyncclick": asyncclick_instrumentation_version,
-}
+VENDORED_INSTRUMENTATIONS: dict[str, str] = {}
 
 
 def _declared():

@@ -135,24 +135,6 @@ def test_an_exempt_name_is_skipped_by_the_closure_check():
     assert violations_for(["pyyaml >=5.1"], {"pyyaml": "6.0.3"}) == []
 
 
-def test_an_exempt_name_in_an_extra_must_also_carry_the_table_specifier():
-    required, _ = EXEMPT_FROM_EXACT_PIN["asyncclick"]
-    assert violations_for_extra([f"asyncclick {required}"]) == []
-
-
-def test_an_exempt_name_in_an_extra_with_a_different_specifier_is_rejected():
-    problems = violations_for_extra(["asyncclick ~= 9.0"])
-    assert len(problems) == 1
-    assert problems[0].startswith("[instruments]:")
-    assert "must be declared as 'asyncclick ~=8.0'" in problems[0]
-
-
-def test_an_exempt_name_in_an_extra_without_its_specifier_is_rejected():
-    problems = violations_for_extra(["asyncclick"])
-    assert len(problems) == 1
-    assert "must be declared as 'asyncclick ~=8.0'" in problems[0]
-
-
 def test_an_exact_pin_in_an_extra_still_satisfies_the_policy():
     assert violations_for_extra(["psutil == 7.2.2"]) == []
 

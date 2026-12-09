@@ -5,14 +5,15 @@ dash0-opentelemetry-exporter-otlp-pyproto-common
 dash0-opentelemetry-exporter-otlp-pyproto-grpc
 dash0-opentelemetry-exporter-otlp-pyproto-http
 dash0-opentelemetry-pyproto
-opentelemetry-api<2.0.0,==1.45.2,>=1.31.0,>=1.42.0.dev,~=1.11,~=1.12,~=1.14,~=1.27,~=1.37,~=1.4,~=1.5
-opentelemetry-instrumentation==0.66b2,~=0.57b0,~=0.58b0
+opentelemetry-api==1.46.1,>=1.31.0,~=1.11,~=1.12,~=1.14,~=1.27,~=1.37,~=1.4,~=1.42,~=1.5
+opentelemetry-instrumentation==0.67b1,~=0.57b0,~=0.58b0
 opentelemetry-instrumentation-aio-pika
 opentelemetry-instrumentation-aiohttp-client
 opentelemetry-instrumentation-aiohttp-server
 opentelemetry-instrumentation-aiokafka
 opentelemetry-instrumentation-aiopg
-opentelemetry-instrumentation-asgi==0.66b2
+opentelemetry-instrumentation-asgi==0.67b1
+opentelemetry-instrumentation-asyncclick
 opentelemetry-instrumentation-asyncio
 opentelemetry-instrumentation-asyncpg
 opentelemetry-instrumentation-boto3sqs
@@ -21,7 +22,7 @@ opentelemetry-instrumentation-cassandra
 opentelemetry-instrumentation-celery
 opentelemetry-instrumentation-click
 opentelemetry-instrumentation-confluent-kafka
-opentelemetry-instrumentation-dbapi==0.66b2
+opentelemetry-instrumentation-dbapi==0.67b1
 opentelemetry-instrumentation-django
 opentelemetry-instrumentation-exceptions
 opentelemetry-instrumentation-falcon
@@ -57,15 +58,15 @@ opentelemetry-instrumentation-tortoiseorm
 opentelemetry-instrumentation-urllib
 opentelemetry-instrumentation-urllib3
 opentelemetry-instrumentation-vertexai
-opentelemetry-instrumentation-wsgi==0.66b2
+opentelemetry-instrumentation-wsgi==0.67b1
 opentelemetry-propagator-aws-xray~=1.0
 opentelemetry-sdk~=1.12
-opentelemetry-semantic-conventions==0.66b2,~=0.57b0,~=0.58b0
+opentelemetry-semantic-conventions==0.67b1,~=0.57b0,~=0.58b0
 opentelemetry-util-genai<0.3b0,>=0.2b0
-opentelemetry-util-http==0.66b2
+opentelemetry-util-http==0.67b1
 packaging>=18.0,>=20.0,>=21.0
 psutil<8,>=5.9.0
 pyyaml>=5.1
-typing-extensions>=4.5.0,~=4.1
+typing-extensions>=4.5.0,~=4.1,~=4.12
 typing-extensions>=4; python_version < "3.11"
 wrapt<3.0.0,>=1.0.0,>=1.11.2,>=1.12.1

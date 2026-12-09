@@ -13,9 +13,11 @@ re-vendor can reverse without a word, since the only check on the vendored
 tree compares it with the fork rather than with what the previous release did.
 """
 
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib.metadata import requires
 from pathlib import Path
 from sys import modules
+from threading import Thread
 
 import pytest
 from opentelemetry import configuration as public
@@ -32,13 +34,16 @@ from opentelemetry.configuration import (
     configure_sdk,
     load_config_file,
 )
+from opentelemetry.exporter.otlp._proto.grpc._pygrpc.connection import Deadline
 from opentelemetry.exporter.otlp.proto.grpc.exporter import Compression
 from opentelemetry.metrics import get_meter_provider
 from opentelemetry.propagate import get_global_textmap
 from opentelemetry.sdk._logs import LoggerProvider
 from opentelemetry.sdk.metrics import MeterProvider
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.trace import get_tracer_provider
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
+from opentelemetry.sdk.trace.export import SpanExportResult
+from opentelemetry.trace import SpanContext, get_tracer_provider
 
 _VALID: str = """
 file_format: "1.0-rc.1"
@@ -165,6 +170,28 @@ logger_provider:
             compression: gzip
 """
 
+_OTLP_HTTP_MAX_REQUEST_SIZE: str = """
+file_format: "1.0"
+tracer_provider:
+  processors:
+    - simple:
+        exporter:
+          otlp_http:
+            max_request_size: 1048576
+meter_provider:
+  readers:
+    - periodic:
+        exporter:
+          otlp_http:
+            max_request_size: 1048576
+logger_provider:
+  processors:
+    - simple:
+        exporter:
+          otlp_http:
+            max_request_size: 1048576
+"""
+
 
 def test_the_public_path_resolves_to_the_private_tree() -> None:
     assert public.configure_sdk.__module__.startswith("opentelemetry._configuration")
@@ -217,6 +244,105 @@ def test_otlp_grpc_builds_the_pure_python_exporters_without_grpcio(
         )
         assert exporter._compression is Compression.Gzip
         exporter.shutdown()
+
+
+def test_otlp_http_builds_the_pure_python_exporters(tmp_path: Path) -> None:
+    """The pure-Python HTTP exporters predate ``max_request_size``.
+
+    Upstream 1.46 passes it to every ``otlp_http`` exporter, and these exporters
+    raise ``TypeError`` on it, so the fork leaves it out and warns instead.
+    SDK 1.46 also passes ``timeout_millis`` when a simple processor shuts its
+    exporter down.
+    """
+    config_file: Path = tmp_path / "otel-config.yaml"
+    config_file.write_text(_OTLP_HTTP_MAX_REQUEST_SIZE)
+    config = load_config_file(str(config_file))
+
+    exporters = [
+        _create_span_exporter(config.tracer_provider.processors[0].simple.exporter),
+        _create_push_metric_exporter(
+            config.meter_provider.readers[0].periodic.exporter
+        ),
+        _create_log_record_exporter(
+            config.logger_provider.processors[0].simple.exporter
+        ),
+    ]
+
+    for exporter in exporters:
+        assert type(exporter).__module__.startswith(
+            "opentelemetry.exporter.otlp._proto.http."
+        )
+        exporter.shutdown(timeout_millis=1000)
+
+
+class _AcceptEveryExport(BaseHTTPRequestHandler):
+    def do_POST(self) -> None:
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.send_response(200)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args: object) -> None:
+        pass
+
+
+def test_a_zero_timeout_exports_without_a_limit(tmp_path: Path) -> None:
+    """``timeout: 0`` means no limit, which the loader passes on as infinity."""
+    server = HTTPServer(("127.0.0.1", 0), _AcceptEveryExport)
+    Thread(target=server.serve_forever, daemon=True).start()
+    config_file: Path = tmp_path / "otel-config.yaml"
+    config_file.write_text(
+        f"""
+file_format: "1.0"
+tracer_provider:
+  processors:
+    - simple:
+        exporter:
+          otlp_http:
+            endpoint: http://127.0.0.1:{server.server_port}/v1/traces
+            timeout: 0
+"""
+    )
+    config = load_config_file(str(config_file))
+    exporter = _create_span_exporter(
+        config.tracer_provider.processors[0].simple.exporter
+    )
+    span = ReadableSpan(
+        name="span",
+        context=SpanContext(trace_id=1, span_id=1, is_remote=False),
+        resource=Resource.get_empty(),
+        start_time=1,
+        end_time=2,
+    )
+
+    try:
+        assert exporter.export([span]) is SpanExportResult.SUCCESS
+    finally:
+        exporter.shutdown()
+        server.shutdown()
+
+
+def test_a_zero_timeout_leaves_grpc_without_a_deadline(tmp_path: Path) -> None:
+    """A socket rejects an infinite timeout, so the gRPC deadline drops it."""
+    config_file: Path = tmp_path / "otel-config.yaml"
+    config_file.write_text(
+        """
+file_format: "1.0"
+tracer_provider:
+  processors:
+    - simple:
+        exporter:
+          otlp_grpc:
+            timeout: 0
+"""
+    )
+    config = load_config_file(str(config_file))
+    exporter = _create_span_exporter(
+        config.tracer_provider.processors[0].simple.exporter
+    )
+
+    assert Deadline(exporter._timeout).remaining() is None
+    exporter.shutdown()
 
 
 def test_a_valid_file_loads(tmp_path: Path) -> None:

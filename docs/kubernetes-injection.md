@@ -36,13 +36,10 @@ Some shipped distributions keep an upstream import path and an upstream entry po
 
 | Shipped distribution | Import path it owns | Upstream distribution it shadows |
 |---|---|---|
-| `dash0-opentelemetry` | `opentelemetry.instrumentation.asyncclick` | `opentelemetry-instrumentation-asyncclick` |
 | `dash0-opentelemetry-pyproto` | `opentelemetry.proto` | `opentelemetry-proto` |
 | `dash0-opentelemetry-exporter-otlp-pyproto-common` | `opentelemetry.exporter.otlp.proto.common` | `opentelemetry-exporter-otlp-proto-common` |
 | `dash0-opentelemetry-exporter-otlp-pyproto-grpc` | `opentelemetry.exporter.otlp.proto.grpc` | `opentelemetry-exporter-otlp-proto-grpc`, `opentelemetry-exporter-otlp` |
 | `dash0-opentelemetry-exporter-otlp-pyproto-http` | `opentelemetry.exporter.otlp.proto.http` | `opentelemetry-exporter-otlp-proto-http`, `opentelemetry-exporter-otlp` |
-
-The `dash0-opentelemetry` row holds while the asyncclick instrumentation is now vendored, which will be until a contrib release carrying open-telemetry/opentelemetry-python-contrib#5117 exists.
 
 Finding any of the upstream names in the application counts as double instrumentation, because two distributions would then provide the same modules and register the same entry points.
 

@@ -48,13 +48,23 @@ resource:
 _MAKE_THE_DETECTOR_RAISE: str = """\
 from unittest.mock import MagicMock, patch
 
+from opentelemetry._configuration._common import entry_points
+
 detector = MagicMock()
 detector.return_value.detect.side_effect = RuntimeError("no cgroup here")
 entry_point = MagicMock()
 entry_point.load.return_value = detector
+
+
+def entry_points_with_a_raising_detector(**kwargs):
+    if kwargs.get("group") == "opentelemetry_resource_detector":
+        return [entry_point]
+    return entry_points(**kwargs)
+
+
 patch(
     "opentelemetry._configuration._common.entry_points",
-    return_value=[entry_point],
+    side_effect=entry_points_with_a_raising_detector,
 ).start()
 """
 

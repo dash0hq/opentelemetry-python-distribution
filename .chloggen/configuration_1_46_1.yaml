@@ -12,8 +12,10 @@ subtext: |
   such as ``${1API_KEY}`` or ``${VAR:?error}`` fails the load.
   A resource detector the file names but nothing installs is skipped with a
   warning.
-  Exporters and the ``batch`` span processor no longer read
-  ``OTEL_EXPORTER_OTLP_*`` or ``OTEL_BSP_*``, so set those values in the file.
+  Exporters no longer read ``OTEL_EXPORTER_OTLP_ENDPOINT``,
+  ``OTEL_EXPORTER_OTLP_TIMEOUT``, ``OTEL_EXPORTER_OTLP_COMPRESSION`` or
+  ``OTEL_EXPORTER_OTLP_INSECURE``, and the ``batch`` span processor no longer
+  reads ``OTEL_BSP_*``, so set those values in the file.
   Without them an exporter sends uncompressed to ``http://localhost:4318`` or
   ``http://localhost:4317`` and waits 10 seconds. A ``timeout`` of ``0`` means
   no limit.

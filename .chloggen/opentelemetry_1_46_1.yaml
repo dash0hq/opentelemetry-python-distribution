@@ -7,9 +7,10 @@ note: Move to opentelemetry-api and opentelemetry-sdk 1.46.1 and contrib 0.67b1
 issues: [152]
 
 subtext: |
-  An application that pins ``opentelemetry-api`` 1.45.2 or ``typing-extensions``
-  below 4.12 trips the dependency conflict check, and the injected distribution
-  deactivates itself for that process.
+  Move ``opentelemetry-api`` to 1.46.1. An application that keeps another
+  version, or pins ``typing-extensions`` below 4.12, trips the dependency
+  conflict check, and the injected distribution deactivates itself for that
+  process.
   SQLAlchemy 2.1 gets spans again. SQLAlchemy below 1.4.3 no longer does.
   ``opentelemetry-instrumentation-asyncclick`` is a dependency again. After
   upgrading from 0.4.1 or 0.4.2 with pip, run

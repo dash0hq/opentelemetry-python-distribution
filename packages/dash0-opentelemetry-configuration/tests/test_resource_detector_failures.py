@@ -1,14 +1,13 @@
-"""A resource detector that fails must not cost the application its providers.
+"""A failing resource detector must not leave the SDK unconfigured.
 
 ``configure_sdk`` builds the resource before it installs the tracer, meter and
-logger providers and before it sets the propagator, so an exception raised out
-of a detector used to leave the whole SDK unconfigured. The fork runs each
-detector under a handler that logs and continues, and these tests pin that
-behavior until upstream does the same.
+logger providers and before it sets the propagator, so a detector that raised
+used to leave the whole SDK unconfigured. The fork logs and skips a failing
+detector, these tests pin that until upstream does the same.
 
-Two of the tests go through a subprocess because ``configure_sdk`` installs
-global providers that a process accepts only once, and the claim they make is
-about what the global tracer provider is afterwards.
+Two of the tests run in a subprocess, because ``configure_sdk`` installs global
+providers that a process accepts only once and these tests check the global
+tracer provider afterwards.
 """
 
 from pathlib import Path
@@ -171,7 +170,7 @@ def test_a_detector_that_is_not_installed_does_not_stop_later_detectors() -> Non
 def test_a_detector_that_raises_inside_detect_does_not_stop_later_detectors(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The second failure route has to be contained per detector too."""
+    """A failure inside ``detect()`` is also handled per detector."""
     detector = MagicMock()
     detector.return_value.detect.side_effect = RuntimeError("no cgroup here")
     entry_point = MagicMock()

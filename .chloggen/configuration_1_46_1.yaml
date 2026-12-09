@@ -1,0 +1,29 @@
+change_type: breaking
+
+component: configuration
+
+note: Follow the 1.46.1 configuration file loader
+
+issues: [142, 144, 145, 169]
+
+subtext: |
+  Substitution follows the specification. ``${env:VAR}`` works like ``${VAR}``,
+  a default also applies to a variable that is set but empty, and a reference
+  such as ``${1API_KEY}`` or ``${VAR:?error}`` fails the load.
+  A resource detector the file names but nothing installs is skipped with a
+  warning.
+  Exporters and the ``batch`` span processor no longer read
+  ``OTEL_EXPORTER_OTLP_*`` or ``OTEL_BSP_*``, so set those values in the file.
+  Without them an exporter sends uncompressed to ``http://localhost:4318`` or
+  ``http://localhost:4317`` and waits 10 seconds. A ``timeout`` of ``0`` means
+  no limit.
+  A gRPC endpoint without a scheme uses TLS. Write a plaintext one as
+  ``http://host:4317`` or set ``tls.insecure: true``. The ``tls`` block is now
+  applied, so every file it names must be readable and ``cert_file`` and
+  ``key_file`` go together.
+  ``encoding: json`` on ``otlp_http`` fails the load, because
+  ``opentelemetry-exporter-otlp-json-http`` is not shipped.
+  ``max_request_size`` on ``otlp_http`` is ignored with a warning.
+  A ``headers`` entry with a null value is ignored. A ``trace_id_ratio_based``
+  ratio of ``.nan`` fails the load. The ``host`` detector also reports
+  ``os.*``.

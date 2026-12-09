@@ -19,10 +19,10 @@ subtext: |
   Without them an exporter sends uncompressed to ``http://localhost:4318`` or
   ``http://localhost:4317`` and waits 10 seconds. A ``timeout`` of ``0`` now means
   no limit instead of 10 seconds.
-  A gRPC endpoint without a scheme uses TLS. Write a plaintext one as
+  A gRPC endpoint without a scheme now uses TLS. Write a plaintext one as
   ``http://host:4317`` or set ``tls.insecure: true``. The ``tls`` block is now
-  applied, so every file it names must be readable and ``cert_file`` and
-  ``key_file`` go together.
+  applied, so every file it names must be readable, and ``cert_file`` and
+  ``key_file`` must be set together, or the load fails.
   ``encoding: json`` on ``otlp_http`` fails the load, because
   ``opentelemetry-exporter-otlp-json-http`` is not shipped.
   ``max_request_size`` on ``otlp_http`` is ignored with a warning.

@@ -17,5 +17,5 @@ subtext: |
   ``pip install --force-reinstall --no-deps opentelemetry-instrumentation-asyncclick==0.67b1``,
   because removing the old version deletes files the new one installed.
   Unset ``OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED``. With it set to
-  ``true``, no standard library log is exported, because the SDK no longer
-  installs its own logging handler.
+  ``true``, the logging instrumentation does not install a handler and the SDK
+  no longer installs its own, so no standard library log is exported.

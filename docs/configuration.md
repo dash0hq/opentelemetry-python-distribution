@@ -45,8 +45,8 @@ So the distribution checks each endpoint an exporter will read, and disables its
 
 No endpoint is checked while a [configuration file](#configuration-file) is in effect, because the SDK builds its exporters from the file and reads none of these variables.
 
-An endpoint the check lets through can still fail when the SDK is configured, such as a gRPC endpoint with a non-numeric port.
-The distribution then logs the error, sends no telemetry and loads no instrumentor, and the application keeps running.
+An endpoint that passes this check can still fail when the SDK is configured, such as a gRPC endpoint with a non-numeric port.
+In that case the distribution logs the error, sends no telemetry and loads no instrumentor, and the application keeps running.
 
 ## Configuration file
 

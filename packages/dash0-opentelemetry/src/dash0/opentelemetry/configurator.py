@@ -41,8 +41,7 @@ _sdk_configuration_error = None
 
 
 def sdk_configuration_error():
-    """Return the exception that stopped SDK configuration in this process, or
-    ``None`` if it did not fail."""
+    """Return the exception that stopped SDK configuration, or ``None``."""
     return _sdk_configuration_error
 
 
@@ -80,12 +79,11 @@ class Dash0Configurator(_OTelSDKConfigurator):
             else:
                 super()._configure(**kwargs)
         except Exception as error:  # pylint: disable=broad-except
-            # Caught here rather than left to the caller, which may re-raise
-            # into the application, and recorded so the distro skips loading
-            # instrumentors.
+            # The caller may re-raise into the application, so catch it here.
+            # The distro reads the recorded error and loads no instrumentor.
             _sdk_configuration_error = error
             _logger.exception(
-                "dash0: OpenTelemetry SDK configuration failed; no telemetry will"
+                "dash0: OpenTelemetry SDK configuration failed, no telemetry will"
                 " be sent and no library will be instrumented"
             )
             return

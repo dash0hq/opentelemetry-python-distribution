@@ -1790,7 +1790,7 @@ class TestInitializationFailure(unittest.TestCase):
 
     def test_configurator_failure_is_reported_and_deactivates(self):
         """The configurator catches its own failure, so initialize() returns
-        normally; the script must still treat it as a failed start-up."""
+        normally. The script must still treat it as a failed start-up."""
         output, _ = self.run_script_with_initialize(
             sdk_configuration_error=ValueError("target must be host:port")
         )

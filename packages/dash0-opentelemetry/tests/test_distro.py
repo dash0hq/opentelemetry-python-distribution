@@ -396,7 +396,7 @@ def test_load_instrumentor_skips_after_sdk_configuration_failed(monkeypatch):
         _FakeEntryPoint("any", lambda: loaded.append("any"))
     )
 
-    # load_instrumentor logs and swallows exceptions, so record instead of raise.
+    # load_instrumentor logs and swallows exceptions, so a raise would not fail.
     assert loaded == []
 
 

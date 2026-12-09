@@ -7,11 +7,11 @@ note: Catch a failed SDK configuration in the configurator and skip loading inst
 issues: [226]
 
 subtext: |
-  An exporter that rejects its endpoint while the SDK is configured, such as
-  the gRPC exporter with ``http://collector:notaport``, used to raise out of
-  the configurator. The application kept running only because the caller
-  logged the exception. The configurator now logs it once, the distro loads
-  no instrumentor, and the injected ``sitecustomize.py`` still deactivates
-  and names the error.
+  An exporter that rejects its endpoint during SDK configuration, such as the
+  gRPC exporter with ``http://collector:notaport``, used to raise out of the
+  configurator. The application kept running only because the caller logged
+  the exception. Now the configurator logs it once, the distro loads no
+  instrumentor, and the injected ``sitecustomize.py`` still deactivates and
+  logs the error.
 
 change_logs: []

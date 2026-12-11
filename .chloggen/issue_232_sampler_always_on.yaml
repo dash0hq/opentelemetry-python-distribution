@@ -1,0 +1,32 @@
+change_type: enhancement
+
+component: distro
+
+note: Default the sampler to always_on under a configuration file too, and stop writing OTEL_TRACES_SAMPLER into the environment
+
+issues: [232]
+
+subtext: |
+  A configuration file whose ``tracer_provider`` declares no ``sampler`` used
+  to get the configuration layer's fallback, ``parent_based`` with an
+  ``always_on`` root. An incoming ``traceparent`` with the sampled flag off
+  then made the process drop its spans, so a caller such as a load balancer,
+  an API gateway or a client SDK sampling at 10% decided what the service
+  recorded. The distribution now sets ``tracer_provider.sampler`` to
+  ``always_on`` in that case, for a file named by ``OTEL_CONFIG_FILE`` and for
+  the default file alike. Services behind a sampling caller now export more
+  spans. A sampler declared in the file still wins; see
+  ``docs/configuration.md`` for an example. A file without a
+  ``tracer_provider`` still configures no tracing.
+
+  Under environment configuration the default stays ``always_on``, but the
+  distribution now hands it to the SDK instead of setting
+  ``OTEL_TRACES_SAMPLER``. Child processes no longer inherit the variable. A
+  child that runs this distribution still gets ``always_on``. A child that
+  does not, such as a Go or Rust binary with its own OpenTelemetry SDK, or a
+  Python process where the distribution deactivated itself because the
+  application set up OpenTelemetry on its own, falls back to its SDK's
+  default, usually ``parentbased_always_on``. Set ``OTEL_TRACES_SAMPLER`` on
+  the workload to give those children ``always_on`` again.
+
+change_logs: []

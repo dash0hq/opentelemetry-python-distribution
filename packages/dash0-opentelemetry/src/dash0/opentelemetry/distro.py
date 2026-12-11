@@ -5,8 +5,6 @@ by ``opentelemetry-instrument`` when the Dash0 distribution is installed. It run
 before the configurator, so it is where the distribution:
 
 * gates itself off if disabled or if no collector endpoint is configured;
-* defaults the sampler to ``always_on``, so an incoming trace context cannot
-  decide whether this process is traced;
 * defaults the propagators to ``tracecontext,baggage,xray``, so a trace keeps its
   context across AWS load balancers and services that speak X-Ray;
 * selects the pure-Python OTLP exporters (no native dependencies, safe to
@@ -49,7 +47,6 @@ from ._environment_variables import (
     OTEL_PROPAGATORS,
     OTEL_SDK_DISABLED,
     OTEL_TRACES_EXPORTER,
-    OTEL_TRACES_SAMPLER,
 )
 from .configurator import sdk_configuration_error
 from .resource import apply_detected_resource_attributes
@@ -71,8 +68,6 @@ _PYPROTO_EXPORTERS_BY_PROTOCOL = {
 }
 
 _DEFAULT_PROTOCOL = _HTTP_PROTOCOL
-
-_DEFAULT_SAMPLER = "always_on"
 
 
 def _default_propagator():
@@ -186,7 +181,6 @@ class Dash0Distro(BaseDistro):
             )
             return
 
-        environ.setdefault(OTEL_TRACES_SAMPLER, _DEFAULT_SAMPLER)
         # An empty value counts as unset, as the specification requires. The
         # propagator is installed directly: opentelemetry.propagate has already
         # read OTEL_PROPAGATORS on import, and writing the variable would leak

@@ -1,0 +1,8 @@
+change_type: bug_fix
+component: injector
+note: Omit command-line argument values from injector deactivation warnings
+issues: [197]
+subtext: |
+  Warnings retain the program name and argument count without copying
+  argument values into collected logs.
+change_logs: []

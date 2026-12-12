@@ -25,7 +25,7 @@
 from os import environ, pathsep
 from os.path import dirname, join, normpath
 # sys is imported as a module, unlike everything else here, because
-# _log_cannot_auto_instrument_warning probes it with hasattr: sys.argv is absent
+# _log_cannot_auto_instrument_warning probes it with getattr: sys.argv is absent
 # under some embedded interpreters, where "from sys import argv" would raise at
 # import time instead of letting the diagnostic degrade.
 import sys
@@ -165,10 +165,11 @@ _log_debug("PYTHONPATH: {}".format(environ.get("PYTHONPATH")))
 
 
 def _log_cannot_auto_instrument_warning(reason):
-    if hasattr(sys, "argv"):
-        # If sys.argv is available, add the full command line (" ".join(sys.argv)) to the log message, so users know
-        # which Python process this is about.
-        _log_warn("cannot auto-instrument Python process: {} [{}]".format(reason, " ".join(sys.argv)))
+    # Arguments may contain credentials. Identify the process without logging their values.
+    argv = getattr(sys, "argv", None)
+    if argv:
+        _log_warn("cannot auto-instrument Python process: {} [{} args={}]".format(
+            reason, argv[0], len(argv) - 1))
     else:
         _log_warn("cannot auto-instrument Python process: {}".format(reason))
 

@@ -15,6 +15,15 @@ itself from environment variables. An ``OTEL_CONFIG_FILE`` that names a missing
 file is still honored, so the SDK reports the error instead of the distribution
 silently picking another file.
 
+When the user sets no sampler, the SDK ends up with ``always_on`` rather than
+``parent_based(always_on)``, so an incoming trace context does not decide
+whether this process records spans. Under environment configuration the
+configurator hands the sampler to the SDK when ``OTEL_TRACES_SAMPLER`` is unset
+or empty, without writing the variable, so child processes keep their own
+default. Under a configuration file it replaces the sampler on the tracer
+provider the SDK built, when the file declared none. See
+:func:`_default_the_file_sampler_to_always_on`.
+
 Normal-exit flushing is already handled by the SDK: the tracer/meter/logger
 providers register ``atexit`` shutdown hooks. The signal handling below covers
 container termination, where ``atexit`` does not run by default.
@@ -27,11 +36,13 @@ from os import environ, getpid, kill
 from opentelemetry import _logs, metrics, trace
 from opentelemetry.sdk._configuration import _OTelSDKConfigurator
 from opentelemetry.sdk.environment_variables import OTEL_CONFIG_FILE
+from opentelemetry.sdk.trace.sampling import ALWAYS_ON
 
 from . import settings
 from ._environment_variables import (
     DASH0_BOOTSTRAP_SPAN,
     DASH0_FLUSH_ON_SIGTERM_SIGINT,
+    OTEL_TRACES_SAMPLER,
 )
 from .settings import declarative_config_in_effect, evaluate_gate, is_true
 
@@ -57,6 +68,30 @@ def _shut_down_providers():
                 shutdown()
             except Exception:  # pylint: disable=broad-except
                 _logger.exception("dash0: error shutting down %s", provider)
+
+
+def _default_the_file_sampler_to_always_on(tracer_provider):
+    """Replace the sampler a configuration file left to its default with ``always_on``.
+
+    A file whose ``tracer_provider`` declares no ``sampler`` gets the
+    configuration package's ``_DEFAULT_SAMPLER``, ``parent_based(always_on)``,
+    which lets an unsampled incoming ``traceparent`` silence this process. That
+    package uses one shared instance for the default and builds a new sampler
+    for every sampler a file declares, even one equal to the default. Identity
+    therefore tells the two apart without reading the file, and a sampler the
+    user declared is never replaced.
+
+    A file without a ``tracer_provider`` leaves no SDK tracer provider, so
+    nothing matches and tracing stays off.
+
+    Each tracer copies the sampler when it is created and the provider caches
+    tracers, so this has to run before anything calls ``get_tracer``.
+    """
+    # Imported here, as the SDK does, so the environment-variable path skips it.
+    from opentelemetry._configuration._tracer_provider import _DEFAULT_SAMPLER
+
+    if getattr(tracer_provider, "sampler", None) is _DEFAULT_SAMPLER:
+        tracer_provider.sampler = ALWAYS_ON
 
 
 class Dash0Configurator(_OTelSDKConfigurator):
@@ -90,7 +125,15 @@ class Dash0Configurator(_OTelSDKConfigurator):
                     default_config_file,
                 )
                 configure_sdk(load_config_file(default_config_file))
+                _default_the_file_sampler_to_always_on(trace.get_tracer_provider())
+            elif declarative_config_in_effect():
+                super()._configure(**kwargs)
+                _default_the_file_sampler_to_always_on(trace.get_tracer_provider())
             else:
+                if not environ.get(OTEL_TRACES_SAMPLER):
+                    # Passed to the SDK rather than written to the environment,
+                    # so child processes keep their own default.
+                    kwargs.setdefault("sampler", ALWAYS_ON)
                 super()._configure(**kwargs)
         except Exception as error:  # pylint: disable=broad-except
             # The caller may re-raise into the application, so catch it here.

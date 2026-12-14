@@ -7,6 +7,7 @@ the test needs to see the SDK's own error.
 """
 
 import pytest
+from dash0.opentelemetry import aws_configuration
 from dash0.opentelemetry import configurator as configurator_module
 from dash0.opentelemetry import settings as settings_module
 from dash0.opentelemetry._environment_variables import (
@@ -19,7 +20,10 @@ from dash0.opentelemetry.configurator import Dash0Configurator
 from opentelemetry import configuration
 from opentelemetry.configuration import ConfigurationError
 from opentelemetry.sdk import _configuration as sdk_configuration
-from opentelemetry.sdk.environment_variables import OTEL_CONFIG_FILE
+from opentelemetry.sdk.environment_variables import (
+    OTEL_CONFIG_FILE,
+    OTEL_EXPERIMENTAL_RESOURCE_DETECTORS,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -123,6 +127,28 @@ def test_environment_variables_configure_sdk_without_any_config_file(
     assert sdk_calls["loaded"] == []
     assert sdk_calls["from_environment"] == 1
     assert OTEL_CONFIG_FILE not in configurator_module.environ
+
+
+def test_environment_variables_get_dash0_aws_only_while_the_sdk_configures(
+    default_config_file, monkeypatch
+):
+    seen = []
+    monkeypatch.setattr(aws_configuration, "_platform_is_known", lambda: True)
+    monkeypatch.setattr(
+        sdk_configuration,
+        "_initialize_components",
+        lambda **_kwargs: seen.append(
+            configurator_module.environ.get(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS)
+        ),
+    )
+    monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "host,aws_ec2")
+
+    Dash0Configurator()._configure()
+
+    assert seen == ["host,dash0_aws"]
+    assert configurator_module.environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == (
+        "host,aws_ec2"
+    )
 
 
 def test_sdk_configuration_failure_is_caught_and_recorded(

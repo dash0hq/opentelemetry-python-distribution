@@ -44,6 +44,7 @@ from ._environment_variables import (
     DASH0_FLUSH_ON_SIGTERM_SIGINT,
     OTEL_TRACES_SAMPLER,
 )
+from .aws_configuration import dash0_aws_in_environment
 from .settings import declarative_config_in_effect, evaluate_gate, is_true
 
 _logger = getLogger(__name__)
@@ -134,7 +135,8 @@ class Dash0Configurator(_OTelSDKConfigurator):
                     # Passed to the SDK rather than written to the environment,
                     # so child processes keep their own default.
                     kwargs.setdefault("sampler", ALWAYS_ON)
-                super()._configure(**kwargs)
+                with dash0_aws_in_environment():
+                    super()._configure(**kwargs)
         except Exception as error:  # pylint: disable=broad-except
             # The caller may re-raise into the application, so catch it here.
             # The distro reads the recorded error and loads no instrumentor.

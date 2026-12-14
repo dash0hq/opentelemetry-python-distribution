@@ -1,0 +1,257 @@
+"""Where ``dash0_aws`` runs, what it replaces upstream, and the opt-out.
+
+The detection itself is replaced with fixed attributes here, because these
+tests are about placement and precedence. ``test_aws_detection.py`` and
+``test_aws_fixtures.py`` cover what it detects.
+"""
+
+import logging
+
+import pytest
+from dash0.opentelemetry import aws_configuration
+from dash0.opentelemetry import resource as resource_module
+from dash0.opentelemetry._environment_variables import (
+    DASH0_AWS_RESOURCE_DETECTION,
+    OTEL_RESOURCE_ATTRIBUTES,
+    OTEL_SERVICE_NAME,
+)
+from dash0.opentelemetry.aws_configuration import (
+    dash0_aws_in_environment,
+    environment_resource_detectors,
+)
+from dash0.opentelemetry.resource import Dash0AwsResourceDetector
+from opentelemetry.sdk.environment_variables import (
+    OTEL_EXPERIMENTAL_RESOURCE_DETECTORS,
+)
+from opentelemetry.sdk.resources import Resource
+
+_AWS_ATTRIBUTES = {
+    "cloud.provider": "aws",
+    "cloud.platform": "aws_ec2",
+    "host.id": "i-0123456789abcdef0",
+    "host.name": "ip-192-0-2-10.us-west-2.compute.internal",
+    "container.image.tags": ["2023"],
+}
+
+
+@pytest.fixture(autouse=True)
+def _clean_env(monkeypatch):
+    for variable in (
+        DASH0_AWS_RESOURCE_DETECTION,
+        OTEL_EXPERIMENTAL_RESOURCE_DETECTORS,
+        OTEL_RESOURCE_ATTRIBUTES,
+        OTEL_SERVICE_NAME,
+    ):
+        monkeypatch.setenv(variable, "")
+        monkeypatch.delenv(variable)
+    monkeypatch.setattr(aws_configuration, "_platform_is_known", lambda: True)
+    monkeypatch.setattr(aws_configuration, "_registered_detector_names", lambda: set())
+    monkeypatch.setattr(
+        resource_module, "detect_aws", lambda *_args: dict(_AWS_ATTRIBUTES)
+    )
+
+
+def _warnings(caplog):
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno == logging.WARNING
+    ]
+
+
+class TestEnvironmentResourceDetectors:
+    @pytest.mark.parametrize(
+        ("configured", "expected"),
+        [
+            ("", "dash0_aws"),
+            ("host,os", "host,os,dash0_aws"),
+            (" host , process ", "host,process,dash0_aws"),
+            ("host,otel,process", "host,dash0_aws,otel,process"),
+            ("dash0_aws,host", "host,dash0_aws"),
+            ("host,dash0_aws,dash0_aws", "host,dash0_aws"),
+            ("*", "*,dash0_aws"),
+        ],
+    )
+    def test_places_dash0_aws_last_or_before_otel(self, configured, expected):
+        assert environment_resource_detectors(configured, True) == expected
+
+    def test_leaves_a_list_that_already_ends_with_dash0_aws(self):
+        assert environment_resource_detectors("host,dash0_aws", True) is None
+
+    def test_adds_nothing_where_local_state_shows_no_aws_platform(self):
+        assert environment_resource_detectors("", False) is None
+        assert environment_resource_detectors("host", False) is None
+        assert environment_resource_detectors("dash0_aws,host", False) == "host"
+
+    def test_replaces_the_upstream_ec2_ecs_and_eks_detectors(self, caplog):
+        configured = "aws_ec2,host,aws_ecs,aws_eks,aws_lambda,aws_elastic_beanstalk"
+
+        result = environment_resource_detectors(configured, True)
+
+        assert result == "host,aws_lambda,aws_elastic_beanstalk,dash0_aws"
+        assert _warnings(caplog) == [
+            f"dash0: OTEL_EXPERIMENTAL_RESOURCE_DETECTORS names the upstream {name}"
+            " resource detector; using dash0_aws in its place. Set"
+            " DASH0_AWS_RESOURCE_DETECTION=false to keep it."
+            for name in ("aws_ec2", "aws_ecs", "aws_eks")
+        ]
+
+    def test_replaces_the_upstream_detectors_off_aws_too(self, caplog):
+        assert environment_resource_detectors("aws_ec2", False) == ""
+        assert len(_warnings(caplog)) == 1
+
+    def test_expands_the_wildcard_without_the_replaced_detectors(
+        self, monkeypatch, caplog
+    ):
+        monkeypatch.setattr(
+            aws_configuration,
+            "_registered_detector_names",
+            lambda: {
+                "otel",
+                "service_instance",
+                "host",
+                "process",
+                "dash0_aws",
+                "aws_ec2",
+                "aws_eks",
+                "aws_lambda",
+            },
+        )
+
+        result = environment_resource_detectors("process,*", True)
+
+        assert result == "process,aws_lambda,host,dash0_aws"
+        warnings = _warnings(caplog)
+        assert len(warnings) == 2
+        assert "upstream aws_ec2 resource detector" in warnings[0]
+        assert "upstream aws_eks resource detector" in warnings[1]
+
+    def test_leaves_everything_as_configured_when_turned_off(self, monkeypatch, caplog):
+        monkeypatch.setenv(DASH0_AWS_RESOURCE_DETECTION, "FALSE")
+
+        assert environment_resource_detectors("aws_ec2,aws_eks,host", True) is None
+        assert environment_resource_detectors("", True) is None
+        assert _warnings(caplog) == []
+
+    def test_drops_a_named_dash0_aws_when_turned_off(self, monkeypatch, caplog):
+        monkeypatch.setenv(DASH0_AWS_RESOURCE_DETECTION, "false")
+
+        assert environment_resource_detectors("host,dash0_aws", True) == "host"
+        assert _warnings(caplog) == [
+            "dash0: OTEL_EXPERIMENTAL_RESOURCE_DETECTORS names dash0_aws, but"
+            " DASH0_AWS_RESOURCE_DETECTION=false turns it off."
+        ]
+
+    @pytest.mark.parametrize("value", ["true", "", "no", "0"])
+    def test_stays_on_for_any_value_but_false(self, monkeypatch, value):
+        monkeypatch.setenv(DASH0_AWS_RESOURCE_DETECTION, value)
+        assert environment_resource_detectors("", True) == "dash0_aws"
+
+
+class TestDash0AwsInEnvironment:
+    def test_sets_the_variable_inside_the_block_and_unsets_it_after(self, monkeypatch):
+        from os import environ
+
+        with dash0_aws_in_environment():
+            assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == "dash0_aws"
+        assert OTEL_EXPERIMENTAL_RESOURCE_DETECTORS not in environ
+
+    def test_restores_a_value_the_user_set(self, monkeypatch):
+        from os import environ
+
+        monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "aws_ec2,host")
+        with dash0_aws_in_environment():
+            assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == "host,dash0_aws"
+        assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == "aws_ec2,host"
+
+    def test_leaves_the_variable_alone_off_aws(self, monkeypatch):
+        from os import environ
+
+        monkeypatch.setattr(aws_configuration, "_platform_is_known", lambda: False)
+        with dash0_aws_in_environment():
+            assert OTEL_EXPERIMENTAL_RESOURCE_DETECTORS not in environ
+
+    def test_leaves_the_variable_alone_when_turned_off(self, monkeypatch):
+        """The ``opt-out`` fixture: a Nitro host with the variable set to ``false``."""
+        from os import environ
+
+        monkeypatch.setenv(DASH0_AWS_RESOURCE_DETECTION, "false")
+        monkeypatch.setattr(
+            aws_configuration,
+            "_platform_is_known",
+            lambda: pytest.fail("checked the platform while turned off"),
+        )
+        with dash0_aws_in_environment():
+            assert OTEL_EXPERIMENTAL_RESOURCE_DETECTORS not in environ
+
+    def test_never_fails_the_block(self, monkeypatch):
+        def fail():
+            raise OSError("unreadable")
+
+        monkeypatch.setattr(aws_configuration, "_platform_is_known", fail)
+        with dash0_aws_in_environment():
+            pass
+
+
+class TestPrecedenceOnTheEnvironmentPath:
+    def test_runs_after_the_generic_detectors(self, monkeypatch):
+        monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "host")
+        with dash0_aws_in_environment():
+            attributes = Resource.create().attributes
+
+        assert attributes["host.name"] == _AWS_ATTRIBUTES["host.name"]
+        assert attributes["host.id"] == _AWS_ATTRIBUTES["host.id"]
+        assert attributes["cloud.platform"] == "aws_ec2"
+        assert attributes["container.image.tags"] == ("2023",)
+
+    def test_otel_resource_attributes_win(self, monkeypatch):
+        monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "host")
+        monkeypatch.setenv(
+            OTEL_RESOURCE_ATTRIBUTES, "host.id=mine,cloud.platform=aws_ecs"
+        )
+        with dash0_aws_in_environment():
+            attributes = Resource.create().attributes
+
+        assert attributes["host.id"] == "mine"
+        assert attributes["cloud.platform"] == "aws_ecs"
+        assert attributes["host.name"] == _AWS_ATTRIBUTES["host.name"]
+
+    def test_otel_resource_attributes_win_when_otel_is_named_first(self, monkeypatch):
+        monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "otel,process")
+        monkeypatch.setenv(OTEL_RESOURCE_ATTRIBUTES, "cloud.platform=mine")
+        with dash0_aws_in_environment():
+            attributes = Resource.create().attributes
+
+        assert attributes["cloud.platform"] == "mine"
+
+    def test_adds_nothing_when_turned_off(self, monkeypatch):
+        monkeypatch.setenv(DASH0_AWS_RESOURCE_DETECTION, "false")
+        monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "dash0_aws")
+        with dash0_aws_in_environment():
+            attributes = Resource.create().attributes
+
+        assert "cloud.provider" not in attributes
+
+
+class TestDash0AwsResourceDetector:
+    def test_reports_what_detection_finds(self):
+        attributes = Dash0AwsResourceDetector().detect().attributes
+        assert attributes["cloud.provider"] == "aws"
+
+    def test_reports_nothing_when_turned_off(self, monkeypatch):
+        monkeypatch.setenv(DASH0_AWS_RESOURCE_DETECTION, "false")
+        monkeypatch.setattr(
+            resource_module,
+            "detect_aws",
+            lambda *_args: pytest.fail("detected while turned off"),
+        )
+        assert Dash0AwsResourceDetector().detect().attributes == {}
+
+    def test_never_raises(self, monkeypatch, caplog):
+        def fail(*_args):
+            raise OSError("unreadable")
+
+        monkeypatch.setattr(resource_module, "detect_aws", fail)
+        with caplog.at_level(logging.DEBUG):
+            assert Dash0AwsResourceDetector().detect().attributes == {}
+        assert [record.levelno for record in caplog.records] == [logging.DEBUG]

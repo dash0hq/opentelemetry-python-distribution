@@ -250,15 +250,14 @@ def test_environment_configuration_keeps_a_sampler_passed_by_the_caller(sdk):
 def test_config_file_gets_no_sampler_argument_and_the_provider_is_checked(
     sdk, tmp_path, monkeypatch, caplog
 ):
-    """The SDK ignores configurator arguments on the file path and logs their
-    names, so a ``sampler`` argument there would only add to that warning.
+    """The configurator loads the file itself and hands the SDK no configurator
+    arguments on the file path, so a ``sampler`` argument would go nowhere.
     ``auto_instrumentation_version`` is the one ``opentelemetry-instrument``
     always passes."""
     monkeypatch.setenv(OTEL_CONFIG_FILE, str(_config_file(tmp_path, _TRACER_PROVIDER)))
 
     Dash0Configurator()._configure(auto_instrumentation_version="0.0.0")
 
-    assert "'auto_instrumentation_version'" in caplog.text
     assert "'sampler'" not in caplog.text
     assert sdk["components"] == []
     assert len(sdk["configured"]) == 1

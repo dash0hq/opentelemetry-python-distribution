@@ -6,6 +6,7 @@ tests are about placement and precedence. ``test_aws_detection.py`` and
 """
 
 import logging
+from dataclasses import fields
 
 import pytest
 from dash0.opentelemetry import aws_configuration
@@ -18,8 +19,11 @@ from dash0.opentelemetry._environment_variables import (
 from dash0.opentelemetry.aws_configuration import (
     dash0_aws_in_environment,
     environment_resource_detectors,
+    file_with_dash0_aws,
 )
 from dash0.opentelemetry.resource import Dash0AwsResourceDetector
+from opentelemetry._configuration._resource import create_resource
+from opentelemetry.configuration import load_config_file
 from opentelemetry.sdk.environment_variables import (
     OTEL_EXPERIMENTAL_RESOURCE_DETECTORS,
 )
@@ -255,3 +259,182 @@ class TestDash0AwsResourceDetector:
         with caplog.at_level(logging.DEBUG):
             assert Dash0AwsResourceDetector().detect().attributes == {}
         assert [record.levelno for record in caplog.records] == [logging.DEBUG]
+
+
+def _load(tmp_path, content):
+    config_file = tmp_path / "otel-config.yaml"
+    config_file.write_text(content, encoding="utf8")
+    return load_config_file(str(config_file))
+
+
+def _detector_names(config):
+    names = []
+    for entry in config.resource.detection_development.detectors:
+        names.extend(
+            field.name
+            for field in fields(entry)
+            if field.init and getattr(entry, field.name) is not None
+        )
+        names.extend(entry.additional_properties)
+    return names
+
+
+def _file_resource(tmp_path, content):
+    config = file_with_dash0_aws(_load(tmp_path, content))
+    return create_resource(config.resource).attributes
+
+
+class TestFileWithDash0Aws:
+    def test_adds_dash0_aws_to_a_file_without_a_resource(self, tmp_path):
+        attributes = _file_resource(tmp_path, 'file_format: "1.0"\n')
+
+        assert attributes["cloud.provider"] == "aws"
+        assert attributes["container.image.tags"] == ("2023",)
+
+    def test_adds_dash0_aws_to_a_file_without_detection(self, tmp_path):
+        content = """\
+file_format: "1.0"
+resource:
+  attributes:
+    - name: service.name
+      value: checkout
+"""
+        attributes = _file_resource(tmp_path, content)
+
+        assert attributes["cloud.provider"] == "aws"
+        assert attributes["service.name"] == "checkout"
+
+    def test_runs_after_the_generic_detectors(self, tmp_path):
+        content = """\
+file_format: "1.0"
+resource:
+  detection/development:
+    detectors:
+      - host:
+      - dash0_distribution:
+"""
+        config = file_with_dash0_aws(_load(tmp_path, content))
+
+        assert _detector_names(config) == ["host", "dash0_distribution", "dash0_aws"]
+        attributes = create_resource(config.resource).attributes
+        assert attributes["host.name"] == _AWS_ATTRIBUTES["host.name"]
+
+    def test_attributes_in_the_file_win(self, tmp_path):
+        content = """\
+file_format: "1.0"
+resource:
+  attributes_list: cloud.platform=from-list
+  attributes:
+    - name: host.id
+      value: from-file
+  detection/development:
+    detectors:
+      - host:
+"""
+        attributes = _file_resource(tmp_path, content)
+
+        assert attributes["host.id"] == "from-file"
+        assert attributes["cloud.platform"] == "from-list"
+        assert attributes["cloud.provider"] == "aws"
+
+    def test_applies_the_files_attribute_filter(self, tmp_path):
+        content = """\
+file_format: "1.0"
+resource:
+  detection/development:
+    attributes:
+      excluded: ["host.*"]
+"""
+        attributes = _file_resource(tmp_path, content)
+
+        assert "host.id" not in attributes
+        assert attributes["cloud.provider"] == "aws"
+
+    def test_moves_a_named_dash0_aws_last_without_a_second_entry(self, tmp_path):
+        content = """\
+file_format: "1.0"
+resource:
+  detection/development:
+    detectors:
+      - dash0_aws:
+      - host:
+"""
+        config = file_with_dash0_aws(_load(tmp_path, content))
+
+        assert _detector_names(config) == ["host", "dash0_aws"]
+
+    def test_replaces_the_upstream_ec2_ecs_and_eks_detectors(self, tmp_path, caplog):
+        content = """\
+file_format: "1.0"
+resource:
+  detection/development:
+    detectors:
+      - aws_ec2:
+      - aws_ecs:
+      - aws_eks:
+      - aws_lambda:
+      - aws_elastic_beanstalk:
+"""
+        config = file_with_dash0_aws(_load(tmp_path, content))
+
+        assert _detector_names(config) == [
+            "aws_lambda",
+            "aws_elastic_beanstalk",
+            "dash0_aws",
+        ]
+        assert _warnings(caplog) == [
+            f"dash0: The configuration file names the upstream {name} resource"
+            " detector; using dash0_aws in its place. Set"
+            " DASH0_AWS_RESOURCE_DETECTION=false to keep it."
+            for name in ("aws_ec2", "aws_ecs", "aws_eks")
+        ]
+
+    def test_adds_nothing_where_local_state_shows_no_aws_platform(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr(aws_configuration, "_platform_is_known", lambda: False)
+        config = file_with_dash0_aws(_load(tmp_path, 'file_format: "1.0"\n'))
+
+        assert config.resource is None
+
+    def test_leaves_the_file_as_it_is_when_turned_off(
+        self, tmp_path, monkeypatch, caplog
+    ):
+        monkeypatch.setenv(DASH0_AWS_RESOURCE_DETECTION, "false")
+        content = """\
+file_format: "1.0"
+resource:
+  detection/development:
+    detectors:
+      - aws_ec2:
+      - host:
+"""
+        config = file_with_dash0_aws(_load(tmp_path, content))
+
+        assert _detector_names(config) == ["aws_ec2", "host"]
+        assert _warnings(caplog) == []
+
+    def test_drops_a_named_dash0_aws_when_turned_off(
+        self, tmp_path, monkeypatch, caplog
+    ):
+        monkeypatch.setenv(DASH0_AWS_RESOURCE_DETECTION, "false")
+        content = """\
+file_format: "1.0"
+resource:
+  detection/development:
+    detectors:
+      - dash0_aws:
+      - host:
+"""
+        config = file_with_dash0_aws(_load(tmp_path, content))
+
+        assert _detector_names(config) == ["host"]
+        assert _warnings(caplog) == [
+            "dash0: The configuration file names dash0_aws, but"
+            " DASH0_AWS_RESOURCE_DETECTION=false turns it off."
+        ]
+        assert "cloud.provider" not in create_resource(config.resource).attributes
+
+    def test_leaves_a_configuration_it_cannot_read_unchanged(self):
+        config = {"file_format": "1.0"}
+        assert file_with_dash0_aws(config) == {"file_format": "1.0"}

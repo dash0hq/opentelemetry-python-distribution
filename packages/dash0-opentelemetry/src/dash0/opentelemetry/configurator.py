@@ -15,6 +15,12 @@ itself from environment variables. An ``OTEL_CONFIG_FILE`` that names a missing
 file is still honored, so the SDK reports the error instead of the distribution
 silently picking another file.
 
+On both paths the configurator adds the ``dash0_aws`` resource detector,
+which nobody has to name. It loads a configuration file itself to place the
+detector in the parsed file, and sets ``OTEL_EXPERIMENTAL_RESOURCE_DETECTORS``
+only while the SDK builds its Resource. See
+:mod:`~dash0.opentelemetry.aws_configuration`.
+
 When the user sets no sampler, the SDK ends up with ``always_on`` rather than
 ``parent_based(always_on)``, so an incoming trace context does not decide
 whether this process records spans. Under environment configuration the
@@ -44,7 +50,7 @@ from ._environment_variables import (
     DASH0_FLUSH_ON_SIGTERM_SIGINT,
     OTEL_TRACES_SAMPLER,
 )
-from .aws_configuration import dash0_aws_in_environment
+from .aws_configuration import dash0_aws_in_environment, file_with_dash0_aws
 from .settings import declarative_config_in_effect, evaluate_gate, is_true
 
 _logger = getLogger(__name__)
@@ -125,10 +131,21 @@ class Dash0Configurator(_OTelSDKConfigurator):
                     OTEL_CONFIG_FILE,
                     default_config_file,
                 )
-                configure_sdk(load_config_file(default_config_file))
+                configure_sdk(
+                    file_with_dash0_aws(load_config_file(default_config_file))
+                )
                 _default_the_file_sampler_to_always_on(trace.get_tracer_provider())
             elif declarative_config_in_effect():
-                super()._configure(**kwargs)
+                # Loaded here rather than by the SDK, so dash0_aws can be
+                # placed in the parsed file. Imported here, as the SDK does.
+                from opentelemetry.configuration import (
+                    configure_sdk,
+                    load_config_file,
+                )
+
+                configure_sdk(
+                    file_with_dash0_aws(load_config_file(environ[OTEL_CONFIG_FILE]))
+                )
                 _default_the_file_sampler_to_always_on(trace.get_tracer_provider())
             else:
                 if not environ.get(OTEL_TRACES_SAMPLER):

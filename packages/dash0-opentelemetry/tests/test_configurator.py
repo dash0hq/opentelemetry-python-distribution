@@ -206,3 +206,25 @@ def test_sdk_configuration_failure_shuts_down_providers(
     Dash0Configurator()._configure()
 
     assert shut_down == ["tracer", "meter", "logger"]
+
+
+@pytest.mark.parametrize("explicit", [True, False])
+def test_config_files_get_dash0_aws(
+    explicit, tmp_path, default_config_file, monkeypatch
+):
+    configured = []
+    monkeypatch.setattr(aws_configuration, "_platform_is_known", lambda: True)
+    monkeypatch.setattr(configuration, "configure_sdk", configured.append)
+    if explicit:
+        path = tmp_path / "explicit.yaml"
+        monkeypatch.setenv(OTEL_CONFIG_FILE, str(path))
+    else:
+        path = default_config_file
+        path.parent.mkdir()
+    path.write_text('file_format: "1.0"\n')
+
+    Dash0Configurator()._configure()
+
+    (config,) = configured
+    (entry,) = config.resource.detection_development.detectors
+    assert entry.additional_properties == {"dash0_aws": None}

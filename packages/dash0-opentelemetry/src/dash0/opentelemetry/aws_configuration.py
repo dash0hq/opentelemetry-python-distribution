@@ -12,6 +12,7 @@ upstream detectors stay as configured, and a ``dash0_aws`` entry is dropped.
 """
 
 from contextlib import contextmanager
+from dataclasses import fields
 from logging import getLogger
 from os import environ
 
@@ -147,3 +148,71 @@ def dash0_aws_in_environment():
             environ.pop(_DETECTORS_VARIABLE, None)
         else:
             environ[_DETECTORS_VARIABLE] = previous
+
+
+def file_with_dash0_aws(config):
+    """Return the parsed configuration file with ``dash0_aws`` in place.
+
+    While AWS detection is on, the upstream EC2, ECS and EKS entries under
+    ``resource.detection/development.detectors`` are dropped with a warning,
+    and one ``dash0_aws`` entry goes last, creating the blocks it needs. The
+    file's own ``attributes`` and ``attributes_list`` still win, and its
+    ``detection/development.attributes`` filter applies to ``dash0_aws`` too.
+    The configuration is changed in place; any error leaves it as it was.
+    """
+    try:
+        _place_dash0_aws_in_file(config)
+    except Exception:  # pylint: disable=broad-except
+        _logger.debug("dash0: placing %s failed", DASH0_AWS, exc_info=True)
+    return config
+
+
+def _place_dash0_aws_in_file(config):
+    # Imported here, as the SDK does, so the environment-variable path skips it.
+    from opentelemetry.configuration.models import (
+        ExperimentalResourceDetection,
+        ExperimentalResourceDetector,
+    )
+    from opentelemetry.configuration.models import Resource as ResourceConfig
+
+    where = "The configuration file"
+    enabled = aws_detection_enabled()
+    resource = config.resource
+    detection = resource.detection_development if resource is not None else None
+    entries = (detection.detectors if detection is not None else None) or []
+
+    kept = []
+    changed = False
+    for entry in entries:
+        for name in list(entry.additional_properties):
+            if name == DASH0_AWS:
+                if not enabled:
+                    _warn_disabled_but_named(where)
+            elif enabled and name in REPLACED_UPSTREAM_DETECTORS:
+                _warn_replaced(where, name)
+            else:
+                continue
+            del entry.additional_properties[name]
+            changed = True
+        if _names_a_detector(entry):
+            kept.append(entry)
+
+    if enabled and _platform_is_known():
+        entry = ExperimentalResourceDetector()
+        entry.additional_properties[DASH0_AWS] = None
+        kept.append(entry)
+        changed = True
+    if not changed:
+        return
+
+    if resource is None:
+        resource = config.resource = ResourceConfig()
+    if detection is None:
+        detection = resource.detection_development = ExperimentalResourceDetection()
+    detection.detectors = kept
+
+
+def _names_a_detector(entry):
+    return bool(entry.additional_properties) or any(
+        getattr(entry, field.name) is not None for field in fields(entry) if field.init
+    )

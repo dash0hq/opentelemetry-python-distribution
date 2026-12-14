@@ -36,6 +36,10 @@ _ALL_DETECTORS = "*"
 _DETECTOR_GROUP = "opentelemetry_resource_detector"
 _DETECTORS_VARIABLE = OTEL_EXPERIMENTAL_RESOURCE_DETECTORS
 
+_UNCHANGED = object()
+# The variable's value before the distro dropped the upstream detectors from it.
+_user_detectors = _UNCHANGED
+
 
 def _platform_is_known():
     return aws_platform("/", environ) is not None
@@ -123,31 +127,64 @@ def environment_resource_detectors(configured, add_dash0_aws):
     return ",".join(kept)
 
 
+def drop_upstream_aws_detectors_from_environment():
+    """Drop the detectors ``dash0_aws`` replaces from the detectors variable.
+
+    Call it before anything imports the SDK's logs module, which builds a
+    Resource from the variable at import time. A named ``dash0_aws`` is
+    dropped as well, so it runs only once, inside
+    :func:`dash0_aws_in_environment`, which also restores the user's value.
+    """
+    global _user_detectors
+    previous = environ.get(_DETECTORS_VARIABLE)
+    try:
+        value = environment_resource_detectors(previous or "", False)
+    except Exception:  # pylint: disable=broad-except
+        _logger.debug("dash0: dropping upstream AWS detectors failed", exc_info=True)
+        return
+    if value is not None:
+        _user_detectors = previous
+        environ[_DETECTORS_VARIABLE] = value
+
+
+@contextmanager
+def user_detectors_restored():
+    """Restore the user's ``OTEL_EXPERIMENTAL_RESOURCE_DETECTORS`` on exit.
+
+    That includes a value :func:`drop_upstream_aws_detectors_from_environment`
+    changed, so child processes started after SDK setup never inherit the
+    change.
+    """
+    global _user_detectors
+    current = environ.get(_DETECTORS_VARIABLE)
+    original = current if _user_detectors is _UNCHANGED else _user_detectors
+    _user_detectors = _UNCHANGED
+    try:
+        yield
+    finally:
+        if original is None:
+            environ.pop(_DETECTORS_VARIABLE, None)
+        else:
+            environ[_DETECTORS_VARIABLE] = original
+
+
 @contextmanager
 def dash0_aws_in_environment():
     """Set ``OTEL_EXPERIMENTAL_RESOURCE_DETECTORS`` for ``dash0_aws`` inside the block.
 
-    The previous value comes back on exit, so child processes started after SDK
-    setup never inherit the change.
+    The user's value comes back on exit, see :func:`user_detectors_restored`.
     """
-    previous = environ.get(_DETECTORS_VARIABLE)
-    try:
-        add = aws_detection_enabled() and _platform_is_known()
-        value = environment_resource_detectors(previous or "", add)
-    except Exception:  # pylint: disable=broad-except
-        _logger.debug("dash0: placing %s failed", DASH0_AWS, exc_info=True)
-        value = None
-    if value is None:
+    with user_detectors_restored():
+        current = environ.get(_DETECTORS_VARIABLE)
+        try:
+            add = aws_detection_enabled() and _platform_is_known()
+            value = environment_resource_detectors(current or "", add)
+        except Exception:  # pylint: disable=broad-except
+            _logger.debug("dash0: placing %s failed", DASH0_AWS, exc_info=True)
+            value = None
+        if value is not None:
+            environ[_DETECTORS_VARIABLE] = value
         yield
-        return
-    environ[_DETECTORS_VARIABLE] = value
-    try:
-        yield
-    finally:
-        if previous is None:
-            environ.pop(_DETECTORS_VARIABLE, None)
-        else:
-            environ[_DETECTORS_VARIABLE] = previous
 
 
 def file_with_dash0_aws(config):

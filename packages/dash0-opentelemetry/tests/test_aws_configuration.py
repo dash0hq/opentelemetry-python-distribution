@@ -7,6 +7,8 @@ tests are about placement and precedence. ``test_aws_detection.py`` and
 
 import logging
 from dataclasses import fields
+from subprocess import run
+from sys import executable
 
 import pytest
 from dash0.opentelemetry import aws_configuration
@@ -17,9 +19,12 @@ from dash0.opentelemetry._environment_variables import (
     OTEL_SERVICE_NAME,
 )
 from dash0.opentelemetry.aws_configuration import (
+    _UNCHANGED,
     dash0_aws_in_environment,
+    drop_upstream_aws_detectors_from_environment,
     environment_resource_detectors,
     file_with_dash0_aws,
+    user_detectors_restored,
 )
 from dash0.opentelemetry.resource import Dash0AwsResourceDetector
 from opentelemetry._configuration._resource import create_resource
@@ -49,6 +54,7 @@ def _clean_env(monkeypatch):
         monkeypatch.setenv(variable, "")
         monkeypatch.delenv(variable)
     monkeypatch.setattr(aws_configuration, "_platform_is_known", lambda: True)
+    monkeypatch.setattr(aws_configuration, "_user_detectors", _UNCHANGED)
     monkeypatch.setattr(aws_configuration, "_registered_detector_names", lambda: set())
     monkeypatch.setattr(
         resource_module, "detect_aws", lambda *_args: dict(_AWS_ATTRIBUTES)
@@ -195,6 +201,59 @@ class TestDash0AwsInEnvironment:
         monkeypatch.setattr(aws_configuration, "_platform_is_known", fail)
         with dash0_aws_in_environment():
             pass
+
+
+class TestDropUpstreamAwsDetectorsFromEnvironment:
+    def test_drops_them_until_the_configurator_restores_the_value(
+        self, monkeypatch, caplog
+    ):
+        from os import environ
+
+        monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "aws_ec2,host")
+
+        drop_upstream_aws_detectors_from_environment()
+        assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == "host"
+        with dash0_aws_in_environment():
+            assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == "host,dash0_aws"
+        assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == "aws_ec2,host"
+        assert len(_warnings(caplog)) == 1
+
+    def test_drops_a_named_dash0_aws_until_the_configurator_runs(self, monkeypatch):
+        from os import environ
+
+        monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "dash0_aws")
+
+        drop_upstream_aws_detectors_from_environment()
+        assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == ""
+        with dash0_aws_in_environment():
+            assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == "dash0_aws"
+        assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == "dash0_aws"
+
+    def test_comes_back_after_a_configuration_file_too(self, monkeypatch):
+        from os import environ
+
+        monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "aws_eks")
+
+        drop_upstream_aws_detectors_from_environment()
+        with user_detectors_restored():
+            assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == ""
+        assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == "aws_eks"
+
+    def test_leaves_an_unset_variable_unset(self, monkeypatch):
+        from os import environ
+
+        drop_upstream_aws_detectors_from_environment()
+        assert OTEL_EXPERIMENTAL_RESOURCE_DETECTORS not in environ
+
+    def test_importing_the_distro_leaves_the_sdk_logs_module_unimported(self):
+        """The SDK's logs module builds a Resource from the variable at import
+        time, so the distro has to run before it is imported."""
+        code = (
+            "import sys, dash0.opentelemetry.distro\n"
+            "assert 'opentelemetry.sdk._logs' not in sys.modules\n"
+            "assert 'opentelemetry.sdk.logs' not in sys.modules\n"
+        )
+        run([executable, "-c", code], check=True)
 
 
 class TestPrecedenceOnTheEnvironmentPath:

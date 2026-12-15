@@ -1,6 +1,6 @@
 # Resource detection
 
-The distribution ships three resource detectors registered as standard OpenTelemetry entry points.
+The distribution ships four resource detectors registered as standard OpenTelemetry entry points.
 They are activated automatically when the distribution runs and can also be referenced explicitly via `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS`.
 
 ## Distribution detector (`dash0_distribution`)
@@ -115,6 +115,58 @@ To disable all of it, set `DASH0_AUTOMATIC_SERVICE_NAME=false`.
 
 This detector also wraps the upstream `service` detector, so there is no need to list both `service` and `dash0_service_name` in `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS`.
 
+## AWS detector (`dash0_aws`)
+
+Adds the attributes that describe the AWS platform the application runs on.
+It runs by default on both configuration paths, without being named in `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS` or a configuration file.
+
+The detector decides where it runs from local files and environment variables only, and checks in this order:
+
+1. **Kubernetes**: the first line of `/etc/hosts` starts with the kubelet's `# Kubernetes-managed hosts file` header, or `KUBERNETES_SERVICE_HOST` is set.
+   The detector adds nothing, because the Dash0 operator sets the AWS attributes on EKS.
+2. **Lambda**: `AWS_LAMBDA_FUNCTION_NAME` is set.
+   The detector adds nothing.
+3. **ECS**: `ECS_CONTAINER_METADATA_URI_V4` is set.
+   The detector calls the task metadata endpoint.
+4. **EC2**: `/sys/class/dmi/id/sys_vendor` is `Amazon EC2`, or, on older Xen instance types, `Xen` with a `bios_version` ending in `.amazon` or a `/sys/hypervisor/uuid` starting with `ec2`.
+   The detector reads the DMI files and `/run/cloud-init/instance-data.json`, and asks the instance metadata service (IMDSv2) only for what those files lack.
+
+Anywhere else, the detector adds nothing and makes no network call.
+
+| Attribute | EC2 | ECS |
+|---|---|---|
+| `cloud.provider` | `aws` | `aws` |
+| `cloud.platform` | `aws_ec2` | `aws_ecs` |
+| `cloud.region`, `cloud.availability_zone`, `cloud.account.id` | Yes | Yes |
+| `cloud.resource_id` | The instance ARN | The container ARN |
+| `host.id`, `host.type` | The instance ID and type | The container instance's, on ECS on EC2 only |
+| `host.image.id` | Yes | No |
+| `host.name` | The instance's hostname, also in a container | No |
+| `aws.ecs.cluster.arn`, `aws.ecs.container.arn`, `aws.ecs.launchtype`, `aws.ecs.task.arn`, `aws.ecs.task.family`, `aws.ecs.task.id`, `aws.ecs.task.revision` | No | Yes |
+| `aws.ecs.service.name` | No | For a task that a service launched |
+| `container.id`, `container.name`, `container.image.id`, `container.image.name`, `container.image.tags` | No | Yes |
+| `aws.log.group.names`, `aws.log.group.arns`, `aws.log.stream.names`, `aws.log.stream.arns` | No | With the `awslogs` log driver |
+
+**Startup cost.** Detection runs synchronously while the SDK starts.
+The ECS calls and the IMDS calls each give up after one second, without retries.
+In a container on EC2, `/run/cloud-init` is usually not visible, so the region, availability zone, account, image and hostname come from IMDS.
+If IMDS does not answer, for example from a bridge-mode container at a hop limit of 1, only the attributes from the DMI files are set, and startup waits for the full second.
+With `AWS_EC2_METADATA_DISABLED=true`, the detector does not call IMDS.
+`AWS_EC2_METADATA_SERVICE_ENDPOINT` replaces the IMDS address.
+
+**Precedence.** The detector runs after every other detector, so `host.id` is the instance ID rather than the machine ID the `host` detector reports.
+Attributes set with `OTEL_RESOURCE_ATTRIBUTES`, or under `resource.attributes` and `resource.attributes_list` in a configuration file, take precedence over it.
+
+**Upstream AWS detectors.** If you install `opentelemetry-sdk-extension-aws` and name `aws_ec2`, `aws_ecs` or `aws_eks` in `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS` or a configuration file, the distribution uses `dash0_aws` in their place and logs a warning for each.
+`aws_lambda` and `aws_elastic_beanstalk` stay.
+On Elastic Beanstalk, `dash0_aws` runs after the Beanstalk detector, so `cloud.platform` is `aws_ec2`, and the Beanstalk `service.*` attributes stay.
+
+**Turning it off.** Set `DASH0_AWS_RESOURCE_DETECTION=false`.
+The upstream AWS detectors then run as configured.
+The variable also wins over a configuration file or an `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS` value that names `dash0_aws`: the distribution drops that entry and logs a warning.
+
+If detection fails, the detector leaves out the attributes it would have given and logs the error at debug level.
+
 ## Using detectors explicitly
 
 **You normally do not need this.**
@@ -125,7 +177,7 @@ No explicit detector configuration is required.
 **When you do need it: `OTEL_CONFIG_FILE`.**
 The experimental declarative SDK configuration (`OTEL_CONFIG_FILE`) runs only the detectors your config file lists, and it does not read `OTEL_RESOURCE_ATTRIBUTES` or `OTEL_SERVICE_NAME` by itself.
 It does substitute environment variables, so you can still feed both in by naming them explicitly.
-The distro adds nothing to that file, so name the detectors yourself to keep `telemetry.distro.*`, `k8s.pod.uid` and the `service.name` fallback:
+Apart from `dash0_aws`, which runs without being named, the distro adds nothing to that file, so name the detectors yourself to keep `telemetry.distro.*`, `k8s.pod.uid` and the `service.name` fallback:
 
 ```yaml
 file_format: "1.0"
@@ -150,7 +202,7 @@ Values under `resource.attributes` override anything `attributes_list` sets.
 Declare the `propagator` block even though the schema allows omitting it.
 A file without it installs a noop propagator, so no trace context is read from incoming requests or written to outgoing ones, and traces break at every service boundary.
 
-Besides the three `dash0_*` detectors, a file can name the upstream ones:
+Besides the `dash0_*` detectors, a file can name the upstream ones:
 
 | Detector | Attributes |
 |---|---|
@@ -163,7 +215,7 @@ Besides the three `dash0_*` detectors, a file can name the upstream ones:
 `host` already includes `os`, so a file that lists it does not need `os` as well.
 The distribution has no `container` detector, so `container.id` is not reported in either mode.
 
-The file above names only the `dash0_*` detectors, so it reports the same resource as the default execution path: `telemetry.distro.*`, `k8s.pod.uid` in Kubernetes, `service.instance.id` and the service name, but no `host.*`, `os.*`, `process.*` or `container.id`.
+The file above names only the `dash0_*` detectors, so it reports the same resource as the default execution path: `telemetry.distro.*`, `k8s.pod.uid` in Kubernetes, `service.instance.id`, the service name and the AWS attributes, but no `os.*` or `process.*` attributes, and `host.*` and `container.*` attributes only on AWS.
 Only `telemetry.auto.version` is missing, which the default execution path reports.
 
 Each detector is independent, so list only the ones you want.
@@ -177,3 +229,5 @@ Declarative configuration never reads it, so setting it alongside `OTEL_CONFIG_F
 This applies to the `opentelemetry-instrument` path, not the `OTEL_CONFIG_FILE` one.
 The SDK always appends `service_instance` and `otel` (the `OTELResourceDetector`) to whatever you list.
 You do not need to add them yourself, and you cannot remove them by omitting them.
+On ECS and EC2, the distribution adds `dash0_aws` while the SDK builds its resource, after the detectors you list and before `otel`.
+It leaves the variable as you set it, so child processes inherit your value.

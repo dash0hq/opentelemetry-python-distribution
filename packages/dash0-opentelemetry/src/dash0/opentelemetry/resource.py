@@ -37,7 +37,9 @@ from ._environment_variables import (
     OTEL_RESOURCE_ATTRIBUTES,
     OTEL_SERVICE_NAME,
 )
-from .settings import is_false
+from .aws_detection import detect_aws
+from .aws_metadata import HttpAwsMetadataClient
+from .settings import aws_detection_enabled, is_false
 from .version import __version__
 
 _logger = getLogger(__name__)
@@ -514,3 +516,21 @@ class Dash0ServiceNameResourceDetector(ResourceDetector):
         if service_version:
             attributes[_SERVICE_VERSION] = service_version
         return Resource(attributes)
+
+
+class Dash0AwsResourceDetector(ResourceDetector):
+    """Reports the ``cloud.*``, ``host.*``, ``container.*`` and ``aws.*`` attributes.
+
+    Covers EC2 and ECS, and reports nothing off AWS, on Kubernetes, on Lambda, or when
+    ``DASH0_AWS_RESOURCE_DETECTION`` is ``false``. Never raises: an error
+    leaves out the attributes it would have given and is logged at debug level.
+    """
+
+    def detect(self):
+        if not aws_detection_enabled():
+            return Resource.get_empty()
+        try:
+            return Resource(detect_aws("/", environ, HttpAwsMetadataClient()))
+        except Exception:  # pylint: disable=broad-except
+            _logger.debug("dash0: detecting the AWS resource failed", exc_info=True)
+            return Resource.get_empty()

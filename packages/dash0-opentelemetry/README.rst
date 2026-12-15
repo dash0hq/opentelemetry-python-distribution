@@ -62,6 +62,9 @@ Resource detectors (``opentelemetry_resource_detector``)
     The detected resource attributes (see below) as standard SDK resource
     detectors, one per concern so each can be used (or omitted) independently:
 
+    * ``dash0_aws`` — the ``cloud.*``, ``host.*``, ``container.*`` and
+      ``aws.*`` attributes on EC2 and ECS. It runs without being named, on
+      both paths, unless ``DASH0_AWS_RESOURCE_DETECTION=false``;
     * ``dash0_distribution`` — ``telemetry.distro.name``/``telemetry.distro.version``;
     * ``dash0_kubernetes`` — ``k8s.pod.uid``;
     * ``dash0_service_name`` — wraps the upstream service detection (a
@@ -78,11 +81,11 @@ Resource detectors (``opentelemetry_resource_detector``)
     the file lists, and does not read ``OTEL_RESOURCE_ATTRIBUTES`` or
     ``OTEL_SERVICE_NAME`` by itself, although it does substitute environment
     variables, so both can be named explicitly. The distro adds nothing to the
-    file, so a user who wants ``telemetry.distro.*``, ``k8s.pod.uid`` or the
-    ``service.name`` fallback names the detectors themselves. The Ruby and
-    JavaScript distributions handle the ``dash0_*`` detectors the same way,
-    though the complete resource still differs between them because the SDKs
-    ship different built-in detectors.
+    file apart from ``dash0_aws``, so a user who wants ``telemetry.distro.*``,
+    ``k8s.pod.uid`` or the ``service.name`` fallback names the detectors
+    themselves. The Ruby and JavaScript distributions handle the ``dash0_*``
+    detectors the same way, though the complete resource still differs
+    between them because the SDKs ship different built-in detectors.
 
 Instrumentations
 ================
@@ -126,8 +129,14 @@ Ported from the Node.js distribution's custom detectors:
   reads ``package.json``, and reading installed metadata is the Python analog.
 * **Distribution attributes**: ``telemetry.distro.name=dash0-python`` and
   ``telemetry.distro.version``.
+* **AWS** (``dash0_aws``): decides from local files and variables whether it
+  runs on Kubernetes or Lambda (adds nothing), ECS (calls the task metadata
+  endpoint) or EC2 (reads DMI and cloud-init's ``instance-data.json``, then
+  IMDSv2 for what they lack). It runs after every other detector and replaces
+  the upstream ``aws_ec2``, ``aws_ecs`` and ``aws_eks`` detectors. See
+  ``docs/resource-detection.md``.
 
-Existing attributes are never overridden.
+Attributes the user sets are never overridden.
 
 Dependency policy
 =================
@@ -213,6 +222,7 @@ Variable                                      Effect
 ``DASH0_OTEL_COLLECTOR_BASE_URL`` (required)  Collector base URL; also sets the OTLP endpoint.
 ``DASH0_DISABLE``                             ``true`` disables the distribution entirely.
 ``DASH0_AUTOMATIC_SERVICE_NAME``              ``false`` opts out of the service-name fallback.
+``DASH0_AWS_RESOURCE_DETECTION``              ``false`` turns off the ``dash0_aws`` detector.
 ``DASH0_BOOTSTRAP_SPAN``                      Emit one span with this name at startup.
 ``DASH0_FLUSH_ON_SIGTERM_SIGINT``             ``true`` flushes telemetry on SIGTERM/SIGINT.
 ============================================  ====================================================

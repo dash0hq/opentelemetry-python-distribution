@@ -1,0 +1,18 @@
+change_type: bug_fix
+
+component: configuration
+
+note: Skip a resource detector named in a declarative configuration file that is not installed or that fails, instead of leaving the SDK unconfigured
+
+issues: [145]
+
+subtext: |
+  The resource is built before the tracer, meter and logger providers and
+  before the propagator, so a detector that raised left the whole SDK
+  unconfigured. A file listing ``container`` on a host without
+  ``opentelemetry-resource-detector-containerid`` cost the application its
+  traces, metrics, logs and propagation. A detector that cannot be loaded, or
+  that raises in ``detect()``, is now logged and skipped, and the detectors
+  listed after it still run.
+
+change_logs: []

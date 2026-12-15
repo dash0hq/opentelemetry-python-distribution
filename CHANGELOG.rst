@@ -15,6 +15,181 @@ are compiled.
 
 .. <!-- next version -->
 
+0.5.0 - 2026-12-15
+========================================
+
+Breaking Changes
+----------------
+
+- ``configuration``: Follow the 1.46.1 configuration file loader (`#142 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/142>`__, `#144 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/144>`__, `#145 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/145>`__, `#169 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/169>`__)
+
+  Substitution follows the specification. ``${env:VAR}`` works like ``${VAR}``,
+  a default also applies to a variable that is set but empty, and a reference
+  such as ``${1API_KEY}`` or ``${VAR:?error}`` fails the load.
+  A resource detector the file names but nothing installs is skipped with a
+  warning.
+  Exporters no longer read ``OTEL_EXPORTER_OTLP_ENDPOINT``,
+  ``OTEL_EXPORTER_OTLP_TIMEOUT``, ``OTEL_EXPORTER_OTLP_COMPRESSION`` or
+  ``OTEL_EXPORTER_OTLP_INSECURE``, and the ``batch`` span processor no longer
+  reads ``OTEL_BSP_*``, so set those values in the file.
+  Without them an exporter sends uncompressed to ``http://localhost:4318`` or
+  ``http://localhost:4317`` and waits 10 seconds. A ``timeout`` of ``0`` now means
+  no limit instead of 10 seconds.
+  A gRPC endpoint without a scheme now uses TLS. Write a plaintext one as
+  ``http://host:4317`` or set ``tls.insecure: true``. The ``tls`` block is now
+  applied, so every file it names must be readable, and ``cert_file`` and
+  ``key_file`` must be set together, or the load fails.
+  ``encoding: json`` on ``otlp_http`` fails the load, because
+  ``opentelemetry-exporter-otlp-json-http`` is not shipped.
+  ``max_request_size`` on ``otlp_http`` is ignored with a warning.
+  A ``headers`` entry with a null value is ignored. A ``trace_id_ratio_based``
+  ratio of ``.nan`` fails the load. The ``host`` detector also reports
+  ``os.*``.
+  
+- ``distro``: Move to opentelemetry-api and opentelemetry-sdk 1.46.1 and contrib 0.67b1 (`#152 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/152>`__)
+
+  Move ``opentelemetry-api`` to 1.46.1. An application that keeps another
+  version, or pins ``typing-extensions`` below 4.12, trips the dependency
+  conflict check, and the injected distribution deactivates itself for that
+  process.
+  SQLAlchemy 2.1 gets spans again. SQLAlchemy below 1.4.3 no longer does.
+  ``opentelemetry-instrumentation-asyncclick`` is a dependency again. After
+  upgrading from 0.4.1 or 0.4.2 with pip, run
+  ``pip install --force-reinstall --no-deps opentelemetry-instrumentation-asyncclick==0.67b1``,
+  because removing the old version deletes files the new one installed.
+  Unset ``OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED``. With it set to
+  ``true``, the logging instrumentation does not install a handler and the SDK
+  no longer installs its own, so no standard library log is exported.
+  
+
+Enhancements
+------------
+
+- ``distro``: Catch a failed SDK configuration in the configurator and skip loading instrumentors after it (`#226 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/226>`__)
+
+  An exporter that rejects its endpoint during SDK configuration, such as the
+  gRPC exporter with ``http://collector:notaport``, used to raise out of the
+  configurator. The application kept running only because the caller logged
+  the exception. Now the configurator logs it once and shuts down the
+  providers the SDK had already set up, so no signal is exported. The distro
+  loads no instrumentor, and the injected ``sitecustomize.py`` still
+  deactivates and logs the error.
+  
+- ``distro``: Default the sampler to always_on under a configuration file too, and stop writing OTEL_TRACES_SAMPLER into the environment (`#232 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/232>`__)
+
+  A configuration file whose ``tracer_provider`` declares no ``sampler`` used
+  to get the configuration layer's fallback, ``parent_based`` with an
+  ``always_on`` root. An incoming ``traceparent`` with the sampled flag off
+  then made the process drop its spans, so a caller such as a load balancer,
+  an API gateway or a client SDK sampling at 10% decided what the service
+  recorded. The distribution now sets ``tracer_provider.sampler`` to
+  ``always_on`` in that case, for a file named by ``OTEL_CONFIG_FILE`` and for
+  the default file alike. Services behind a sampling caller now export more
+  spans. A sampler declared in the file still wins; see
+  ``docs/configuration.md`` for an example. A file without a
+  ``tracer_provider`` still configures no tracing.
+  
+  Under environment configuration the default stays ``always_on``, but the
+  distribution now hands it to the SDK instead of setting
+  ``OTEL_TRACES_SAMPLER``. Child processes no longer inherit the variable. A
+  child that runs this distribution still gets ``always_on``. A child that
+  does not, such as a Go or Rust binary with its own OpenTelemetry SDK, or a
+  Python process where the distribution deactivated itself because the
+  application set up OpenTelemetry on its own, falls back to its SDK's
+  default, usually ``parentbased_always_on``. Set ``OTEL_TRACES_SAMPLER`` on
+  the workload to give those children ``always_on`` again.
+  
+- ``resource-detectors``: Detect the AWS platform on EC2 and ECS by default, with the new dash0_aws resource detector (`#240 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/240>`__)
+
+  On EC2 and ECS, services now report ``cloud.provider``, ``cloud.platform``,
+  ``cloud.region``, ``cloud.availability_zone``, ``cloud.account.id`` and
+  ``cloud.resource_id``, plus ``host.*`` on EC2 and the ``aws.ecs.*``,
+  ``container.*`` and ``aws.log.*`` attributes on ECS. This works with and
+  without a configuration file, and neither ``OTEL_EXPERIMENTAL_RESOURCE_DETECTORS``
+  nor the file has to name the detector. Off AWS it reads a few files and makes
+  no network call. On Kubernetes, EKS included, and on Lambda it adds nothing.
+  Attributes set in ``OTEL_RESOURCE_ATTRIBUTES`` or the file still win. A named
+  upstream ``aws_ec2``, ``aws_ecs`` or ``aws_eks`` detector is replaced with
+  ``dash0_aws``, with a warning. Set ``DASH0_AWS_RESOURCE_DETECTION=false`` to
+  turn it off.
+  
+
+Bug Fixes
+---------
+
+- ``configuration``: Build the pure-Python gRPC exporter for an ``otlp_grpc`` exporter in a configuration file, instead of failing because ``grpcio`` is not installed (`#151 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/151>`__)
+
+  The declarative configuration code imported ``grpc`` only to read its
+  ``Compression`` enum, so every ``otlp_grpc`` exporter raised
+  ``MissingDependencyError`` and the process exported nothing. It now takes
+  ``Compression`` from the gRPC exporter package, which is the pure-Python one
+  in this distribution. ``compression: gzip`` therefore reaches that exporter as
+  its own enum member and is applied.
+  
+- ``exporter``: Retry an OTLP/HTTP export when the network failure arrives after the request body was sent (`#131 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/131>`__)
+
+  The OTLP/HTTP span, log record and metric exporters only caught
+  ``URLError``. CPython wraps errors raised while ``urlopen`` sends the
+  request in ``URLError``, but not errors raised by ``getresponse()``. So
+  ``TimeoutError``, ``http.client.RemoteDisconnected``,
+  ``ConnectionResetError`` and ``http.client.BadStatusLine`` escaped
+  ``export()`` without any of the six attempts, and the batch was dropped
+  after one POST.
+  
+  A refused connection arrives as ``URLError`` and was retried, so the
+  exporters looked fine against a collector that was not listening. The
+  failures that skipped the retries come from a collector that is under load,
+  restarting or being drained, or from a firewall or proxy that drops the
+  request midway.
+  
+  The exporters now retry on ``OSError`` and ``http.client.HTTPException``,
+  which cover every transport failure
+  ``requests.exceptions.RequestException`` covered before the exporters moved
+  to ``urllib``. ``http.client.InvalidURL`` is not retried. It is raised for an
+  endpoint with something like a non-numeric port, which no retry can fix, so
+  it is logged as an error and fails the batch right away.
+  
+  A read timeout still sends only one POST. The first attempt gets the whole
+  remaining deadline, so a collector that reads the body and never answers
+  uses it up. ``export()`` now returns FAILURE and records the error instead
+  of raising into the SDK.
+  
+  No attempt is started once the deadline has passed, which can happen when a
+  backoff sleep returns late. Such an attempt used to open a connection with a
+  zero timeout, fail with ``BlockingIOError`` and replace the real error in the
+  exporter's error telemetry with ``Operation now in progress``.
+  
+- ``resource-detectors``: Name the application rather than the launcher when it is started with fastapi, quart, litestar, sanic, gradio, streamlit, scrapy, uwsgi, chalice, pserve, twist or twistd (`#138 <https://github.com/dash0hq/opentelemetry-python-distribution/issues/138>`__)
+
+  The service name detector skips launchers, console scripts that run someone
+  else's application, and reports the application instead. Twelve launchers
+  were missing from that list, so ``fastapi run main.py`` reported
+  ``service.name=fastapi`` with FastAPI's own release as ``service.version``.
+  Every deployment started that way showed up as one service, and the
+  detected name won over the application's own ``pyproject.toml`` and over the
+  SDK's ``unknown_service:python3``.
+  
+  The entrypoint basename now drops ``.exe`` and ``.pyw`` as well as ``.py``.
+  On Windows a console script is installed as ``uvicorn.exe``, which matched
+  nothing in the skip list and no ``console_scripts`` entry point, so
+  ``uvicorn.exe`` was reported as the service.
+  
+  ``pip`` and ``pip3`` are added next to the packaging tools already in the
+  list, ``pipx``, ``pipenv``, ``poetry``, ``pdm``, ``uv`` and ``uvx``. Under
+  the Kubernetes injector, a ``pip install`` in a container reported
+  ``service.name=pip`` with pip's own release. The versioned scripts pip and
+  the interpreter install, such as ``pip3.12`` and ``python3.12``, are
+  skipped too.
+  
+  ``airflow``, ``apache-airflow``, ``dagster`` and ``prefect`` are not
+  skipped, because ``airflow scheduler``, ``airflow api-server`` and
+  ``prefect server start`` are the product itself.
+  
+  ``mlflow`` is not skipped. No ``mlflow`` subcommand runs the customer's code
+  in the ``mlflow`` process. ``mlflow run`` and ``mlflow models serve`` start
+  child processes, and ``mlflow server`` serves MLflow's own API.
+  
+
 0.4.2 - 2026-12-02
 ========================================
 

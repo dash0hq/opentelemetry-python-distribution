@@ -14,7 +14,7 @@ from .aws_detection import EcsMetadata, ImdsMetadata
 ECS_TIMEOUT_SECONDS = 1.0
 """Deadline for the two ECS calls together. The endpoint measured 8 to 115 ms."""
 
-IMDS_TIMEOUT_SECONDS = 0.5
+IMDS_TIMEOUT_SECONDS = 1.0
 """Deadline for all IMDS calls together.
 
 IMDS measured 8 to 12 ms where it answers. From a bridge-mode container at hop

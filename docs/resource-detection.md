@@ -148,9 +148,9 @@ Anywhere else, the detector adds nothing and makes no network call.
 | `aws.log.group.names`, `aws.log.group.arns`, `aws.log.stream.names`, `aws.log.stream.arns` | No | With the `awslogs` log driver |
 
 **Startup cost.** Detection runs synchronously while the SDK starts.
-The ECS calls give up after one second, and the IMDS calls after half a second, without retries.
+The ECS calls and the IMDS calls each give up after one second, without retries.
 In a container on EC2, `/run/cloud-init` is usually not visible, so the region, availability zone, account, image and hostname come from IMDS.
-If IMDS does not answer, for example from a bridge-mode container at a hop limit of 1, only the attributes from the DMI files are set, and startup waits for the half second.
+If IMDS does not answer, for example from a bridge-mode container at a hop limit of 1, only the attributes from the DMI files are set, and startup waits for the full second.
 With `AWS_EC2_METADATA_DISABLED=true`, the detector does not call IMDS.
 `AWS_EC2_METADATA_SERVICE_ENDPOINT` replaces the IMDS address.
 

@@ -12,7 +12,7 @@ before the configurator, so it is where the distribution:
   default, ``grpc`` when requested — and points them at the Dash0 collector;
 * injects the detected resource attributes (distro name/version, a fallback
   service name, and the Kubernetes pod UID) so the SDK's Resource picks them up;
-* drops the upstream AWS detectors that ``dash0_aws`` replaces from
+* drops the upstream detectors that the Dash0 cloud detectors replace from
   ``OTEL_EXPERIMENTAL_RESOURCE_DETECTORS`` before the SDK is imported, since
   the SDK builds a Resource at import time;
 * activates every instrumentor defensively, so a single failing instrumentor
@@ -51,7 +51,7 @@ from ._environment_variables import (
     OTEL_SDK_DISABLED,
     OTEL_TRACES_EXPORTER,
 )
-from .aws_configuration import drop_upstream_aws_detectors_from_environment
+from .cloud_configuration import drop_replaced_upstream_detectors_from_environment
 from .resource import apply_detected_resource_attributes
 from .settings import evaluate_gate
 from .version import __version__
@@ -244,7 +244,7 @@ class Dash0Distro(BaseDistro):
                     signal_endpoint,
                 )
 
-        drop_upstream_aws_detectors_from_environment()
+        drop_replaced_upstream_detectors_from_environment()
 
         try:
             apply_detected_resource_attributes(__version__)

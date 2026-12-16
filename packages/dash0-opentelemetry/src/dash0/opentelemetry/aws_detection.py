@@ -15,8 +15,9 @@ against the shared fixtures without touching the machine.
 """
 
 from json import loads
-from os import path
 from typing import NamedTuple
+
+from .cloud_detection import is_kubernetes, non_empty, read_file
 
 AWS_EC2 = "aws_ec2"
 AWS_ECS = "aws_ecs"
@@ -49,8 +50,6 @@ _AWS_LOG_GROUP_ARNS = "aws.log.group.arns"
 _AWS_LOG_STREAM_NAMES = "aws.log.stream.names"
 _AWS_LOG_STREAM_ARNS = "aws.log.stream.arns"
 
-_KUBERNETES_HOSTS_HEADER = "# Kubernetes-managed hosts file"
-_ETC_HOSTS = "/etc/hosts"
 _DMI_DIRECTORY = "/sys/class/dmi/id"
 _HYPERVISOR_UUID = "/sys/hypervisor/uuid"
 _INSTANCE_DATA = "/run/cloud-init/instance-data.json"
@@ -113,9 +112,9 @@ def aws_platform(root, env):
     Reads files under ``root`` and variables in ``env`` only, and returns
     ``None`` on Kubernetes and Lambda.
     """
-    if _is_kubernetes(root, env) or _non_empty(env.get("AWS_LAMBDA_FUNCTION_NAME")):
+    if is_kubernetes(root, env) or non_empty(env.get("AWS_LAMBDA_FUNCTION_NAME")):
         return None
-    if _non_empty(env.get("ECS_CONTAINER_METADATA_URI_V4")):
+    if non_empty(env.get("ECS_CONTAINER_METADATA_URI_V4")):
         return AWS_ECS
     if _is_ec2(root, _read_dmi(root)):
         return AWS_EC2
@@ -140,16 +139,9 @@ def detect_aws(root, env, metadata):
     return {}
 
 
-def _is_kubernetes(root, env):
-    if _non_empty(env.get("KUBERNETES_SERVICE_HOST")):
-        return True
-    hosts = _read_file(root, _ETC_HOSTS)
-    return hosts is not None and hosts.startswith(_KUBERNETES_HOSTS_HEADER)
-
-
 def _read_dmi(root):
     def read(name):
-        return _non_empty(_read_file(root, f"{_DMI_DIRECTORY}/{name}"))
+        return non_empty(read_file(root, f"{_DMI_DIRECTORY}/{name}"))
 
     return _Dmi(
         sys_vendor=read("sys_vendor"),
@@ -166,7 +158,7 @@ def _is_ec2(root, dmi):
         return False
     if dmi.bios_version is not None and dmi.bios_version.endswith(".amazon"):
         return True
-    uuid = _non_empty(_read_file(root, _HYPERVISOR_UUID))
+    uuid = non_empty(read_file(root, _HYPERVISOR_UUID))
     return uuid is not None and uuid.lower().startswith("ec2")
 
 
@@ -198,7 +190,7 @@ def _detect_ec2(root, env, metadata):
     imds_disabled = (env.get("AWS_EC2_METADATA_DISABLED") or "").strip().lower()
     if any(request) and imds_disabled != "true":
         endpoint = (
-            _non_empty(env.get("AWS_EC2_METADATA_SERVICE_ENDPOINT"))
+            non_empty(env.get("AWS_EC2_METADATA_SERVICE_ENDPOINT"))
             or _DEFAULT_IMDS_ENDPOINT
         ).rstrip("/")
         try:
@@ -212,7 +204,7 @@ def _detect_ec2(root, env, metadata):
 
 
 def _identity_from_instance_data(root):
-    content = _read_file(root, _INSTANCE_DATA)
+    content = read_file(root, _INSTANCE_DATA)
     if content is None:
         return _Ec2Identity()
     try:
@@ -326,8 +318,8 @@ def _ecs_attributes(ecs, dmi, env):
     task_arn = _parse_arn(task_arn_value)
     _set_if_known(attributes, _AWS_ECS_TASK_ARN, task_arn_value)
     if task_arn is not None:
-        _set_if_known(attributes, _CLOUD_REGION, _non_empty(task_arn.region))
-        _set_if_known(attributes, _CLOUD_ACCOUNT_ID, _non_empty(task_arn.account))
+        _set_if_known(attributes, _CLOUD_REGION, non_empty(task_arn.region))
+        _set_if_known(attributes, _CLOUD_ACCOUNT_ID, non_empty(task_arn.account))
         _set_if_known(attributes, _AWS_ECS_TASK_ID, _last_segment(task_arn.resource))
     _set_if_known(
         attributes, _CLOUD_AVAILABILITY_ZONE, _text(_get(task, "AvailabilityZone"))
@@ -382,10 +374,10 @@ def _split_image_reference(reference):
     colon = without_digest.rfind(":")
     if colon > without_digest.rfind("/"):
         return (
-            _non_empty(without_digest[:colon]),
-            _non_empty(without_digest[colon + 1 :]),
+            non_empty(without_digest[:colon]),
+            non_empty(without_digest[colon + 1 :]),
         )
-    return _non_empty(without_digest), None
+    return non_empty(without_digest), None
 
 
 def _ecs_log_attributes(options, task_arn):
@@ -398,7 +390,7 @@ def _ecs_log_attributes(options, task_arn):
         attributes[_AWS_LOG_STREAM_NAMES] = [stream]
     if task_arn is None:
         return attributes
-    region = _text(_get(options, "awslogs-region")) or _non_empty(task_arn.region)
+    region = _text(_get(options, "awslogs-region")) or non_empty(task_arn.region)
     if region is None:
         return attributes
     group_arn = (
@@ -408,19 +400,6 @@ def _ecs_log_attributes(options, task_arn):
     if stream is not None:
         attributes[_AWS_LOG_STREAM_ARNS] = [f"{group_arn}:log-stream:{stream}"]
     return attributes
-
-
-def _read_file(root, absolute_path):
-    """Return the text of ``absolute_path`` under ``root``, or ``None``."""
-    try:
-        with open(
-            path.join(root, absolute_path.lstrip("/")),
-            encoding="utf8",
-            errors="replace",
-        ) as file:
-            return file.read()
-    except (OSError, ValueError):
-        return None
 
 
 def _get(value, *keys):
@@ -439,7 +418,7 @@ def _set_if_known(attributes, key, value):
 
 def _last_segment(resource):
     segments = resource.split("/")
-    return _non_empty(segments[-1]) if len(segments) > 1 else None
+    return non_empty(segments[-1]) if len(segments) > 1 else None
 
 
 def _text(value):
@@ -448,11 +427,4 @@ def _text(value):
         return None
     if isinstance(value, int | float):
         return str(value)
-    return _non_empty(value) if isinstance(value, str) else None
-
-
-def _non_empty(value):
-    if value is None:
-        return None
-    stripped = value.strip()
-    return stripped or None
+    return non_empty(value) if isinstance(value, str) else None

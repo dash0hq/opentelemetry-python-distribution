@@ -39,7 +39,9 @@ from ._environment_variables import (
 )
 from .aws_detection import detect_aws
 from .aws_metadata import HttpAwsMetadataClient
-from .settings import aws_detection_enabled, is_false
+from .gcp_detection import detect_gcp
+from .gcp_metadata import HttpGcpMetadataClient
+from .settings import aws_detection_enabled, gcp_detection_enabled, is_false
 from .version import __version__
 
 _logger = getLogger(__name__)
@@ -533,4 +535,24 @@ class Dash0AwsResourceDetector(ResourceDetector):
             return Resource(detect_aws("/", environ, HttpAwsMetadataClient()))
         except Exception:  # pylint: disable=broad-except
             _logger.debug("dash0: detecting the AWS resource failed", exc_info=True)
+            return Resource.get_empty()
+
+
+class Dash0GcpResourceDetector(ResourceDetector):
+    """Reports the ``cloud.*``, ``host.*``, ``faas.*`` and ``gcp.*`` attributes.
+
+    Covers Compute Engine and Cloud Run services, jobs and functions, and
+    reports nothing off GCP, on Kubernetes, on Cloud Functions (1st gen), App
+    Engine and Cloud Run worker pools, or when ``DASH0_GCP_RESOURCE_DETECTION``
+    is ``false``. Never raises: an error leaves out the attributes it would
+    have given and is logged at debug level.
+    """
+
+    def detect(self):
+        if not gcp_detection_enabled():
+            return Resource.get_empty()
+        try:
+            return Resource(detect_gcp("/", environ, HttpGcpMetadataClient()))
+        except Exception:  # pylint: disable=broad-except
+            _logger.debug("dash0: detecting the GCP resource failed", exc_info=True)
             return Resource.get_empty()

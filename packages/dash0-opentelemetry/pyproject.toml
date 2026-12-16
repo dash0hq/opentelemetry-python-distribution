@@ -156,6 +156,7 @@ dash0 = "dash0.opentelemetry.configurator:Dash0Configurator"
 [project.entry-points.opentelemetry_resource_detector]
 dash0_aws = "dash0.opentelemetry.resource:Dash0AwsResourceDetector"
 dash0_distribution = "dash0.opentelemetry.resource:Dash0DistributionResourceDetector"
+dash0_gcp = "dash0.opentelemetry.resource:Dash0GcpResourceDetector"
 dash0_kubernetes = "dash0.opentelemetry.resource:Dash0KubernetesResourceDetector"
 dash0_service_name = "dash0.opentelemetry.resource:Dash0ServiceNameResourceDetector"
 

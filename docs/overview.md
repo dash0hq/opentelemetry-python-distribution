@@ -25,7 +25,7 @@ Instrumentations activate only when their target library is installed, so carryi
 OTLP/gRPC is available via `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`.
 Neither protocol requires native dependencies.
 
-**Sensible, injection-friendly defaults.** The distribution sets an enable/disable gate, requires a collector endpoint, detects the Kubernetes pod UID and the AWS platform (EC2 and ECS), derives a service name from the entrypoint, marks telemetry with `telemetry.distro.name`, and can flush telemetry gracefully on `SIGTERM`/`SIGINT`.
+**Sensible, injection-friendly defaults.** The distribution sets an enable/disable gate, requires a collector endpoint, detects the Kubernetes pod UID, the AWS platform (EC2 and ECS) and the GCP platform (Compute Engine and Cloud Run), derives a service name from the entrypoint, marks telemetry with `telemetry.distro.name`, and can flush telemetry gracefully on `SIGTERM`/`SIGINT`.
 
 **An injector-ready bootstrap script.** The wheel ships a `sitecustomize.py` that the OpenTelemetry injector activates via `PYTHONPATH`.
 It includes interpreter-version, double-instrumentation, and dependency-conflict guards with graceful self-deactivation.

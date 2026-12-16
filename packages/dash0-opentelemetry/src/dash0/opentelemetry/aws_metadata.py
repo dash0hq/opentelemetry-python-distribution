@@ -7,9 +7,9 @@ configured proxy, because both endpoints are link-local.
 
 from json import loads
 from time import monotonic
-from urllib.request import ProxyHandler, Request, build_opener
 
 from .aws_detection import EcsMetadata, ImdsMetadata
+from .metadata_http import link_local_opener, metadata_request
 
 ECS_TIMEOUT_SECONDS = 1.0
 """Deadline for the two ECS calls together. The endpoint measured 8 to 115 ms."""
@@ -33,7 +33,7 @@ class HttpAwsMetadataClient:
     ):
         self._ecs_timeout = ecs_timeout
         self._imds_timeout = imds_timeout
-        self._opener = build_opener(ProxyHandler({}))
+        self._opener = link_local_opener()
 
     def ecs_metadata(self, uri):
         """Return the container document (``uri``) and the task document (``uri/task``).
@@ -90,11 +90,4 @@ class HttpAwsMetadataClient:
         )
 
     def _request(self, method, url, headers, deadline):
-        """Return the body of one request. Raise on a non-2xx status or a timeout."""
-        remaining = deadline - monotonic()
-        if remaining <= 0:
-            raise TimeoutError(f"no time left for {method} {url}")
-        with self._opener.open(
-            Request(url, headers=headers, method=method), timeout=remaining
-        ) as response:
-            return response.read().decode("utf8")
+        return metadata_request(self._opener, method, url, headers, deadline)

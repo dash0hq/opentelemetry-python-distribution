@@ -25,6 +25,9 @@ DASH0_FLUSH_ON_SIGTERM_SIGINT = "DASH0_FLUSH_ON_SIGTERM_SIGINT"
 DASH0_AWS_RESOURCE_DETECTION = "DASH0_AWS_RESOURCE_DETECTION"
 """Set to ``false`` to turn off the ``dash0_aws`` resource detector."""
 
+DASH0_GCP_RESOURCE_DETECTION = "DASH0_GCP_RESOURCE_DETECTION"
+"""Set to ``false`` to turn off the ``dash0_gcp`` resource detector."""
+
 
 # --- Standard OpenTelemetry variables the distribution defaults ---
 

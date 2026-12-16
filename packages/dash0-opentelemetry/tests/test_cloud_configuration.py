@@ -1,12 +1,14 @@
 """Where the cloud detectors run, what they replace upstream, and the opt-outs.
 
 The detection itself is replaced with fixed attributes here, because these
-tests are about placement and precedence. ``test_aws_detection.py`` and
-``test_aws_fixtures.py`` cover what it detects.
+tests are about placement and precedence. ``test_aws_detection.py``,
+``test_gcp_detection.py`` and the fixture tests cover what they detect.
 """
 
 import logging
 from dataclasses import fields
+from json import loads
+from pathlib import Path
 from subprocess import run
 from sys import executable
 
@@ -15,6 +17,7 @@ from dash0.opentelemetry import cloud_configuration
 from dash0.opentelemetry import resource as resource_module
 from dash0.opentelemetry._environment_variables import (
     DASH0_AWS_RESOURCE_DETECTION,
+    DASH0_GCP_RESOURCE_DETECTION,
     OTEL_RESOURCE_ATTRIBUTES,
     OTEL_SERVICE_NAME,
 )
@@ -26,7 +29,10 @@ from dash0.opentelemetry.cloud_configuration import (
     file_with_cloud_detectors,
     user_detectors_restored,
 )
-from dash0.opentelemetry.resource import Dash0AwsResourceDetector
+from dash0.opentelemetry.resource import (
+    Dash0AwsResourceDetector,
+    Dash0GcpResourceDetector,
+)
 from opentelemetry._configuration._resource import create_resource
 from opentelemetry.configuration import load_config_file
 from opentelemetry.sdk.environment_variables import (
@@ -35,6 +41,26 @@ from opentelemetry.sdk.environment_variables import (
 from opentelemetry.sdk.resources import Resource
 
 DASH0_AWS = "dash0_aws"
+DASH0_GCP = "dash0_gcp"
+
+_GCP_FIXTURES = Path(__file__).parent / "fixtures" / "gcp"
+
+# Read by the real GCP platform check, which some tests below run.
+_GCP_PLATFORM_VARIABLES = (
+    "KUBERNETES_SERVICE_HOST",
+    "FUNCTION_TARGET",
+    "K_SERVICE",
+    "K_REVISION",
+    "K_CONFIGURATION",
+    "GAE_SERVICE",
+    "CLOUD_RUN_WORKER_POOL",
+    "CLOUD_RUN_JOB",
+    "CLOUD_RUN_EXECUTION",
+    "CLOUD_RUN_TASK_INDEX",
+    "GCE_METADATA_HOST",
+)
+
+_REAL_PLATFORM_IS_KNOWN = cloud_configuration._platform_is_known
 
 _AWS_ATTRIBUTES = {
     "cloud.provider": "aws",
@@ -44,18 +70,28 @@ _AWS_ATTRIBUTES = {
     "container.image.tags": ["2023"],
 }
 
+_GCP_ATTRIBUTES = {
+    "cloud.provider": "gcp",
+    "cloud.platform": "gcp_compute_engine",
+    "cloud.account.id": "example-project",
+    "host.id": "1234567890123456001",
+    "host.name": "example-vm",
+}
+
 
 def _on_aws(detector):
     return detector.name == DASH0_AWS
 
 
 @pytest.fixture(autouse=True)
-def _clean_env(monkeypatch):
+def _clean_env(monkeypatch, tmp_path):
     for variable in (
         DASH0_AWS_RESOURCE_DETECTION,
+        DASH0_GCP_RESOURCE_DETECTION,
         OTEL_EXPERIMENTAL_RESOURCE_DETECTORS,
         OTEL_RESOURCE_ATTRIBUTES,
         OTEL_SERVICE_NAME,
+        *_GCP_PLATFORM_VARIABLES,
     ):
         monkeypatch.setenv(variable, "")
         monkeypatch.delenv(variable)
@@ -64,8 +100,12 @@ def _clean_env(monkeypatch):
     monkeypatch.setattr(
         cloud_configuration, "_registered_detector_names", lambda: set()
     )
+    monkeypatch.setattr(cloud_configuration, "_ROOT", str(tmp_path))
     monkeypatch.setattr(
         resource_module, "detect_aws", lambda *_args: dict(_AWS_ATTRIBUTES)
+    )
+    monkeypatch.setattr(
+        resource_module, "detect_gcp", lambda *_args: dict(_GCP_ATTRIBUTES)
     )
 
 
@@ -198,10 +238,14 @@ class TestCloudDetectorsInEnvironment:
         from os import environ
 
         monkeypatch.setenv(DASH0_AWS_RESOURCE_DETECTION, "false")
+
+        def platform_is_known(detector):
+            if detector.name == DASH0_AWS:
+                pytest.fail("checked the platform while turned off")
+            return False
+
         monkeypatch.setattr(
-            cloud_configuration,
-            "_platform_is_known",
-            lambda _detector: pytest.fail("checked the platform while turned off"),
+            cloud_configuration, "_platform_is_known", platform_is_known
         )
         with cloud_detectors_in_environment():
             assert OTEL_EXPERIMENTAL_RESOURCE_DETECTORS not in environ
@@ -511,3 +555,327 @@ resource:
     def test_leaves_a_configuration_it_cannot_read_unchanged(self):
         config = {"file_format": "1.0"}
         assert file_with_cloud_detectors(config) == {"file_format": "1.0"}
+
+
+def _on_gcp(detector):
+    return detector.name == DASH0_GCP
+
+
+def _on_a_gcp_fixture(monkeypatch, scenario):
+    """Run the real platform checks against a GCP fixture's root and variables."""
+    directory = _GCP_FIXTURES / scenario
+    monkeypatch.setattr(cloud_configuration, "_ROOT", str(directory / "root"))
+    monkeypatch.setattr(
+        cloud_configuration, "_platform_is_known", _REAL_PLATFORM_IS_KNOWN
+    )
+    env = loads((directory / "env.json").read_text(encoding="utf8"))
+    for variable, value in env.items():
+        monkeypatch.setenv(variable, value)
+
+
+class TestGcpEnvironmentResourceDetectors:
+    @pytest.mark.parametrize(
+        ("configured", "expected"),
+        [
+            ("", "dash0_gcp"),
+            ("host,os", "host,os,dash0_gcp"),
+            ("host,otel,process", "host,dash0_gcp,otel,process"),
+            ("dash0_gcp,host", "host,dash0_gcp"),
+        ],
+    )
+    def test_places_dash0_gcp_last_or_before_otel(self, configured, expected):
+        assert environment_resource_detectors(configured, [DASH0_GCP]) == expected
+
+    def test_places_both_cloud_detectors(self):
+        result = environment_resource_detectors("host,otel", [DASH0_AWS, DASH0_GCP])
+        assert result == "host,dash0_aws,dash0_gcp,otel"
+
+    def test_replaces_the_upstream_gcp_detectors(self, caplog):
+        configured = "gcp,host,gcp_resource_detector"
+
+        result = environment_resource_detectors(configured, [DASH0_GCP])
+
+        assert result == "host,dash0_gcp"
+        assert _warnings(caplog) == [
+            f"dash0: OTEL_EXPERIMENTAL_RESOURCE_DETECTORS names the upstream {name}"
+            " resource detector; using dash0_gcp in its place. Set"
+            " DASH0_GCP_RESOURCE_DETECTION=false to keep it."
+            for name in ("gcp", "gcp_resource_detector")
+        ]
+
+    def test_replaces_the_upstream_gcp_detectors_off_gcp_too(self, caplog):
+        assert environment_resource_detectors("gcp,host", []) == "host"
+        assert len(_warnings(caplog)) == 1
+
+    @pytest.mark.parametrize(
+        "scenario", ["cloud-functions-gen1", "app-engine", "cloud-run-worker-pool"]
+    )
+    def test_keeps_the_upstream_gcp_detectors_on_out_of_scope_platforms(
+        self, monkeypatch, caplog, scenario
+    ):
+        _on_a_gcp_fixture(monkeypatch, scenario)
+
+        assert environment_resource_detectors("gcp,host", []) is None
+        assert _warnings(caplog) == []
+
+    def test_expands_the_wildcard_without_the_upstream_gcp_detectors(
+        self, monkeypatch, caplog
+    ):
+        monkeypatch.setattr(
+            cloud_configuration,
+            "_registered_detector_names",
+            lambda: {"otel", "host", "dash0_gcp", "dash0_aws", "gcp", "aws_lambda"},
+        )
+
+        result = environment_resource_detectors("*", [DASH0_GCP])
+
+        assert result == "aws_lambda,host,dash0_gcp"
+        assert len(_warnings(caplog)) == 1
+
+    def test_leaves_everything_as_configured_when_turned_off(self, monkeypatch, caplog):
+        monkeypatch.setenv(DASH0_GCP_RESOURCE_DETECTION, "False")
+
+        assert environment_resource_detectors("gcp,host", [DASH0_GCP]) is None
+        assert _warnings(caplog) == []
+
+    def test_drops_a_named_dash0_gcp_when_turned_off(self, monkeypatch, caplog):
+        monkeypatch.setenv(DASH0_GCP_RESOURCE_DETECTION, "false")
+
+        assert environment_resource_detectors("host,dash0_gcp", []) == "host"
+        assert _warnings(caplog) == [
+            "dash0: OTEL_EXPERIMENTAL_RESOURCE_DETECTORS names dash0_gcp, but"
+            " DASH0_GCP_RESOURCE_DETECTION=false turns it off."
+        ]
+
+    def test_turning_one_off_leaves_the_other_on(self, monkeypatch):
+        monkeypatch.setenv(DASH0_AWS_RESOURCE_DETECTION, "false")
+
+        result = environment_resource_detectors(
+            "aws_ec2,gcp,host", [DASH0_AWS, DASH0_GCP]
+        )
+
+        assert result == "aws_ec2,host,dash0_gcp"
+
+
+class TestGcpInEnvironment:
+    @pytest.mark.parametrize(
+        "scenario",
+        [
+            "gce-debian12-x86",
+            "gce-container",
+            "cloud-run-service-gen1",
+            "cloud-run-service-gen2",
+            "cloud-run-job",
+            "cloud-run-function-functions-deploy",
+        ],
+    )
+    def test_adds_dash0_gcp_where_local_state_shows_gcp(self, monkeypatch, scenario):
+        from os import environ
+
+        _on_a_gcp_fixture(monkeypatch, scenario)
+        with cloud_detectors_in_environment():
+            assert environ[OTEL_EXPERIMENTAL_RESOURCE_DETECTORS] == "dash0_gcp"
+
+    @pytest.mark.parametrize(
+        "scenario",
+        [
+            "gke-pod",
+            "kubernetes-env-only",
+            "kubernetes-hosts-file-only",
+            "app-engine",
+            "off-gcp-ec2",
+            "off-gcp-kvm",
+            "off-gcp-no-sysfs",
+        ],
+    )
+    def test_adds_nothing_elsewhere(self, monkeypatch, scenario):
+        from os import environ
+
+        _on_a_gcp_fixture(monkeypatch, scenario)
+        monkeypatch.setattr(
+            cloud_configuration,
+            "_platform_is_known",
+            lambda detector: (
+                detector.name == DASH0_GCP and _REAL_PLATFORM_IS_KNOWN(detector)
+            ),
+        )
+        with cloud_detectors_in_environment():
+            assert OTEL_EXPERIMENTAL_RESOURCE_DETECTORS not in environ
+
+    def test_adds_nothing_when_turned_off(self, monkeypatch):
+        """The ``opt-out`` fixture: a Compute Engine VM with the variable ``false``."""
+        from os import environ
+
+        _on_a_gcp_fixture(monkeypatch, "opt-out")
+        with cloud_detectors_in_environment():
+            assert OTEL_EXPERIMENTAL_RESOURCE_DETECTORS not in environ
+
+
+class TestGcpPrecedenceOnTheEnvironmentPath:
+    @pytest.fixture(autouse=True)
+    def _on_gcp(self, monkeypatch):
+        monkeypatch.setattr(cloud_configuration, "_platform_is_known", _on_gcp)
+
+    def test_runs_after_the_generic_detectors(self, monkeypatch):
+        monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "host")
+        with cloud_detectors_in_environment():
+            attributes = Resource.create().attributes
+
+        assert attributes["host.id"] == _GCP_ATTRIBUTES["host.id"]
+        assert attributes["host.name"] == _GCP_ATTRIBUTES["host.name"]
+        assert attributes["cloud.platform"] == "gcp_compute_engine"
+
+    def test_otel_resource_attributes_win(self, monkeypatch):
+        monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "host")
+        monkeypatch.setenv(OTEL_RESOURCE_ATTRIBUTES, "host.id=mine,cloud.region=x")
+        with cloud_detectors_in_environment():
+            attributes = Resource.create().attributes
+
+        assert attributes["host.id"] == "mine"
+        assert attributes["cloud.region"] == "x"
+        assert attributes["cloud.account.id"] == "example-project"
+
+    def test_adds_nothing_when_turned_off(self, monkeypatch):
+        monkeypatch.setenv(DASH0_GCP_RESOURCE_DETECTION, "false")
+        monkeypatch.setenv(OTEL_EXPERIMENTAL_RESOURCE_DETECTORS, "dash0_gcp")
+        with cloud_detectors_in_environment():
+            attributes = Resource.create().attributes
+
+        assert "cloud.provider" not in attributes
+
+
+class TestDash0GcpResourceDetector:
+    def test_reports_what_detection_finds(self):
+        attributes = Dash0GcpResourceDetector().detect().attributes
+        assert attributes["cloud.provider"] == "gcp"
+
+    def test_reports_nothing_when_turned_off(self, monkeypatch):
+        monkeypatch.setenv(DASH0_GCP_RESOURCE_DETECTION, "false")
+        monkeypatch.setattr(
+            resource_module,
+            "detect_gcp",
+            lambda *_args: pytest.fail("detected while turned off"),
+        )
+        assert Dash0GcpResourceDetector().detect().attributes == {}
+
+    def test_never_raises(self, monkeypatch, caplog):
+        def fail(*_args):
+            raise OSError("unreadable")
+
+        monkeypatch.setattr(resource_module, "detect_gcp", fail)
+        with caplog.at_level(logging.DEBUG):
+            assert Dash0GcpResourceDetector().detect().attributes == {}
+        assert [record.levelno for record in caplog.records] == [logging.DEBUG]
+
+
+class TestFileWithDash0Gcp:
+    @pytest.fixture(autouse=True)
+    def _on_gcp(self, monkeypatch):
+        monkeypatch.setattr(cloud_configuration, "_platform_is_known", _on_gcp)
+
+    def test_adds_dash0_gcp_after_the_generic_detectors(self, tmp_path):
+        content = """\
+file_format: "1.0"
+resource:
+  detection/development:
+    detectors:
+      - host:
+"""
+        config = file_with_cloud_detectors(_load(tmp_path, content))
+
+        assert _detector_names(config) == ["host", "dash0_gcp"]
+        attributes = create_resource(config.resource).attributes
+        assert attributes["host.id"] == _GCP_ATTRIBUTES["host.id"]
+        assert attributes["host.name"] == _GCP_ATTRIBUTES["host.name"]
+
+    def test_adds_both_cloud_detectors(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            cloud_configuration, "_platform_is_known", lambda _detector: True
+        )
+        config = file_with_cloud_detectors(_load(tmp_path, 'file_format: "1.0"\n'))
+
+        assert _detector_names(config) == ["dash0_aws", "dash0_gcp"]
+
+    def test_attributes_in_the_file_win(self, tmp_path):
+        content = """\
+file_format: "1.0"
+resource:
+  attributes_list: cloud.account.id=from-list
+  attributes:
+    - name: host.id
+      value: from-file
+"""
+        attributes = _file_resource(tmp_path, content)
+
+        assert attributes["host.id"] == "from-file"
+        assert attributes["cloud.account.id"] == "from-list"
+        assert attributes["cloud.provider"] == "gcp"
+
+    def test_replaces_the_upstream_gcp_detectors(self, tmp_path, caplog):
+        content = """\
+file_format: "1.0"
+resource:
+  detection/development:
+    detectors:
+      - gcp:
+      - host:
+      - gcp_resource_detector:
+"""
+        config = file_with_cloud_detectors(_load(tmp_path, content))
+
+        assert _detector_names(config) == ["host", "dash0_gcp"]
+        assert _warnings(caplog) == [
+            f"dash0: The configuration file names the upstream {name} resource"
+            " detector; using dash0_gcp in its place. Set"
+            " DASH0_GCP_RESOURCE_DETECTION=false to keep it."
+            for name in ("gcp", "gcp_resource_detector")
+        ]
+
+    def test_keeps_the_upstream_gcp_detector_on_out_of_scope_platforms(
+        self, tmp_path, monkeypatch, caplog
+    ):
+        _on_a_gcp_fixture(monkeypatch, "app-engine")
+        content = """\
+file_format: "1.0"
+resource:
+  detection/development:
+    detectors:
+      - gcp:
+"""
+        config = file_with_cloud_detectors(_load(tmp_path, content))
+
+        assert _detector_names(config) == ["gcp"]
+        assert _warnings(caplog) == []
+
+    def test_keeps_a_named_dash0_gcp_once(self, tmp_path):
+        content = """\
+file_format: "1.0"
+resource:
+  detection/development:
+    detectors:
+      - dash0_gcp:
+      - host:
+"""
+        config = file_with_cloud_detectors(_load(tmp_path, content))
+
+        assert _detector_names(config) == ["host", "dash0_gcp"]
+
+    def test_drops_a_named_dash0_gcp_when_turned_off(
+        self, tmp_path, monkeypatch, caplog
+    ):
+        monkeypatch.setenv(DASH0_GCP_RESOURCE_DETECTION, "false")
+        content = """\
+file_format: "1.0"
+resource:
+  detection/development:
+    detectors:
+      - dash0_gcp:
+      - gcp:
+"""
+        config = file_with_cloud_detectors(_load(tmp_path, content))
+
+        assert _detector_names(config) == ["gcp"]
+        assert _warnings(caplog) == [
+            "dash0: The configuration file names dash0_gcp, but"
+            " DASH0_GCP_RESOURCE_DETECTION=false turns it off."
+        ]

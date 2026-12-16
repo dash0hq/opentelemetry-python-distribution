@@ -4,7 +4,13 @@ Each cloud detector in :data:`CLOUD_DETECTORS` runs by default, after every
 other detector, without being named in ``OTEL_EXPERIMENTAL_RESOURCE_DETECTORS``
 or a configuration file. It is only added where local state shows its
 platform, so elsewhere the SDK resolves no extra detector. While it is on, it
-takes the place of the upstream detectors it replaces.
+takes the place of the upstream detectors it replaces:
+
+- ``dash0_aws`` replaces ``aws_ec2``, ``aws_ecs`` and ``aws_eks``.
+  ``aws_lambda`` and ``aws_elastic_beanstalk`` stay.
+- ``dash0_gcp`` replaces ``gcp`` and ``gcp_resource_detector``, except on
+  Cloud Functions (1st gen), App Engine and Cloud Run worker pools, where
+  nothing else sets the attributes.
 
 Its opt-out variable set to ``false`` turns it off: it is not added, the
 upstream detectors stay as configured, and an entry naming it is dropped.
@@ -21,8 +27,12 @@ from opentelemetry.sdk.environment_variables import (
     OTEL_EXPERIMENTAL_RESOURCE_DETECTORS,
 )
 
-from ._environment_variables import DASH0_AWS_RESOURCE_DETECTION
+from ._environment_variables import (
+    DASH0_AWS_RESOURCE_DETECTION,
+    DASH0_GCP_RESOURCE_DETECTION,
+)
 from .aws_detection import aws_platform
+from .gcp_detection import DETECTED_PLATFORMS, OUT_OF_SCOPE, gcp_platform
 from .settings import detection_enabled
 
 _logger = getLogger(__name__)
@@ -41,6 +51,7 @@ class CloudDetector(NamedTuple):
 
 
 DASH0_AWS = "dash0_aws"
+DASH0_GCP = "dash0_gcp"
 
 CLOUD_DETECTORS = (
     CloudDetector(
@@ -49,6 +60,15 @@ CLOUD_DETECTORS = (
         replaced_upstream=("aws_ec2", "aws_ecs", "aws_eks"),
         platform_is_known=lambda root, env: aws_platform(root, env) is not None,
         keeps_upstream=lambda root, env: False,
+    ),
+    CloudDetector(
+        name=DASH0_GCP,
+        opt_out_variable=DASH0_GCP_RESOURCE_DETECTION,
+        replaced_upstream=("gcp", "gcp_resource_detector"),
+        platform_is_known=lambda root, env: (
+            gcp_platform(root, env) in DETECTED_PLATFORMS
+        ),
+        keeps_upstream=lambda root, env: gcp_platform(root, env) == OUT_OF_SCOPE,
     ),
 )
 

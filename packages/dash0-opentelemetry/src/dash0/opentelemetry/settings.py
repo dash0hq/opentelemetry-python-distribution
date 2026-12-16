@@ -13,6 +13,7 @@ from opentelemetry.sdk.environment_variables import OTEL_CONFIG_FILE
 from ._environment_variables import (
     DASH0_AWS_RESOURCE_DETECTION,
     DASH0_DISABLE,
+    DASH0_GCP_RESOURCE_DETECTION,
     DASH0_OTEL_COLLECTOR_BASE_URL,
     OTEL_EXPORTER_OTLP_ENDPOINT,
     OTEL_EXPORTER_OTLP_LOGS_ENDPOINT,
@@ -50,6 +51,11 @@ def detection_enabled(opt_out_variable):
 def aws_detection_enabled():
     """Return whether ``dash0_aws`` runs: unless the opt-out is ``false``."""
     return detection_enabled(DASH0_AWS_RESOURCE_DETECTION)
+
+
+def gcp_detection_enabled():
+    """Return whether ``dash0_gcp`` runs: unless the opt-out is ``false``."""
+    return detection_enabled(DASH0_GCP_RESOURCE_DETECTION)
 
 
 def declarative_config_in_effect():

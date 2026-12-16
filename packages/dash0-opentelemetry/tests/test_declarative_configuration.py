@@ -38,6 +38,7 @@ from opentelemetry.configuration import load_config_file
 _DASH0_DETECTOR_NAMES = (
     "dash0_aws",
     "dash0_distribution",
+    "dash0_gcp",
     "dash0_kubernetes",
     "dash0_service_name",
 )

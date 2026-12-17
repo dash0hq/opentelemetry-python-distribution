@@ -141,7 +141,7 @@ Ported from the Node.js distribution's custom detectors:
   ``docs/resource-detection.md``.
 * **GCP** (``dash0_gcp``): decides from local files and variables whether it
   runs on Kubernetes, Cloud Functions (1st gen), App Engine or a Cloud Run
-  worker pool (adds nothing), a Cloud Run job or service, or Compute Engine
+  worker pool or instance (adds nothing), a Cloud Run job or service, or Compute Engine
   (DMI), then asks the metadata server for the rest. It runs after every
   other detector and replaces the upstream ``gcp`` and
   ``gcp_resource_detector`` detectors, except where it adds nothing. See

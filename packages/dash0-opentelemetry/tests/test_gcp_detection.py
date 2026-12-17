@@ -127,6 +127,7 @@ class TestGcpPlatform:
             (_GOOGLE_DMI, {"FUNCTION_TARGET": "handler"}, OUT_OF_SCOPE),
             (_GOOGLE_DMI, {"GAE_SERVICE": "default"}, OUT_OF_SCOPE),
             (_GOOGLE_DMI, {"CLOUD_RUN_WORKER_POOL": "pool"}, OUT_OF_SCOPE),
+            (_GOOGLE_DMI, {"CLOUD_RUN_INSTANCE": "instance"}, OUT_OF_SCOPE),
             (_GOOGLE_DMI, {"CLOUD_RUN_JOB": "my-job"}, CLOUD_RUN_JOB),
             (_GOOGLE_DMI, _SERVICE_ENV, CLOUD_RUN_SERVICE),
             ({}, {**_SERVICE_ENV, "FUNCTION_TARGET": "handler"}, CLOUD_RUN_SERVICE),

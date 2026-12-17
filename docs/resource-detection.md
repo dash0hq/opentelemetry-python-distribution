@@ -176,7 +176,7 @@ The detector decides where it runs from local files and environment variables on
 
 1. **Kubernetes**: the first line of `/etc/hosts` starts with the kubelet's `# Kubernetes-managed hosts file` header, or `KUBERNETES_SERVICE_HOST` is set.
    The detector adds nothing, because the Dash0 operator sets the GCP attributes on GKE.
-2. **Cloud Functions (1st gen), App Engine and Cloud Run worker pools**: `FUNCTION_TARGET` is set without `K_CONFIGURATION`, `GAE_SERVICE` is set, or `CLOUD_RUN_WORKER_POOL` is set.
+2. **Cloud Functions (1st gen), App Engine, and Cloud Run worker pools and instances**: `FUNCTION_TARGET` is set without `K_CONFIGURATION`, `GAE_SERVICE` is set, `CLOUD_RUN_WORKER_POOL` is set, or `CLOUD_RUN_INSTANCE` is set.
    The detector adds nothing.
 3. **Cloud Run job**: `CLOUD_RUN_JOB` is set.
 4. **Cloud Run service**: `K_SERVICE` and `K_CONFIGURATION` are set.
@@ -216,7 +216,7 @@ Attributes set with `OTEL_RESOURCE_ATTRIBUTES`, or under `resource.attributes` a
 `dash0_gcp` and `dash0_aws` can both be on, because their checks never match on the same machine.
 
 **Upstream GCP detectors.** If you install `opentelemetry-resourcedetector-gcp` and name `gcp` or `gcp_resource_detector` in `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS` or a configuration file, the distribution uses `dash0_gcp` in their place and logs a warning for each.
-On Cloud Functions (1st gen), App Engine and Cloud Run worker pools, they stay, because `dash0_gcp` adds nothing there.
+On Cloud Functions (1st gen), App Engine, and Cloud Run worker pools and instances, they stay, because `dash0_gcp` adds nothing there.
 
 **Turning it off.** Set `DASH0_GCP_RESOURCE_DETECTION=false`.
 The upstream GCP detectors then run as configured.

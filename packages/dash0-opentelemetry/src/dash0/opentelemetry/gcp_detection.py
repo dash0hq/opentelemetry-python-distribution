@@ -4,8 +4,8 @@
 environment variables, in this order, and stops at the first match:
 
 1. Kubernetes: add nothing, the Dash0 operator sets the attributes.
-2. Cloud Functions (1st gen), App Engine, Cloud Run worker pools: add nothing,
-   and leave the upstream GCP detector as configured.
+2. Cloud Functions (1st gen), App Engine, Cloud Run worker pools and
+   instances: add nothing, and leave the upstream GCP detector as configured.
 3. Cloud Run job.
 4. Cloud Run service, which includes Cloud Run functions.
 5. Compute Engine: the DMI product name starts with ``Google``.
@@ -101,6 +101,7 @@ def gcp_platform(root, env):
         (is_set("FUNCTION_TARGET") and not is_set("K_CONFIGURATION"))
         or is_set("GAE_SERVICE")
         or is_set("CLOUD_RUN_WORKER_POOL")
+        or is_set("CLOUD_RUN_INSTANCE")
     ):
         return OUT_OF_SCOPE
     if is_set("CLOUD_RUN_JOB"):

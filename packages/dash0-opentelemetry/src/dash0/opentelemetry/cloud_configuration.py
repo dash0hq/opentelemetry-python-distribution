@@ -9,8 +9,8 @@ takes the place of the upstream detectors it replaces:
 - ``dash0_aws`` replaces ``aws_ec2``, ``aws_ecs`` and ``aws_eks``.
   ``aws_lambda`` and ``aws_elastic_beanstalk`` stay.
 - ``dash0_gcp`` replaces ``gcp`` and ``gcp_resource_detector``, except on
-  Cloud Functions (1st gen), App Engine and Cloud Run worker pools, where
-  nothing else sets the attributes.
+  Cloud Functions (1st gen), App Engine and Cloud Run worker pools and
+  instances, where nothing else sets the attributes.
 
 Its opt-out variable set to ``false`` turns it off: it is not added, the
 upstream detectors stay as configured, and an entry naming it is dropped.

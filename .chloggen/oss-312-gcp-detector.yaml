@@ -31,7 +31,7 @@ subtext: |
   Attributes set in ``OTEL_RESOURCE_ATTRIBUTES`` or the file still win. A named
   upstream ``gcp`` or ``gcp_resource_detector`` detector is replaced with
   ``dash0_gcp``, with a warning, except on Cloud Functions (1st gen), App
-  Engine and Cloud Run worker pools. Set ``DASH0_GCP_RESOURCE_DETECTION=false``
+  Engine, and Cloud Run worker pools and instances. Set ``DASH0_GCP_RESOURCE_DETECTION=false``
   to turn it off.
 
 # If your change doesn't affect end users or the exported elements of any package,

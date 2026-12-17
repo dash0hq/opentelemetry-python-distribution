@@ -543,9 +543,10 @@ class Dash0GcpResourceDetector(ResourceDetector):
 
     Covers Compute Engine and Cloud Run services, jobs and functions, and
     reports nothing off GCP, on Kubernetes, on Cloud Functions (1st gen), App
-    Engine and Cloud Run worker pools, or when ``DASH0_GCP_RESOURCE_DETECTION``
-    is ``false``. Never raises: an error leaves out the attributes it would
-    have given and is logged at debug level.
+    Engine and Cloud Run worker pools and instances, or when
+    ``DASH0_GCP_RESOURCE_DETECTION`` is ``false``. Never raises: an error
+    leaves out the attributes it would have given and is logged at debug
+    level.
     """
 
     def detect(self):

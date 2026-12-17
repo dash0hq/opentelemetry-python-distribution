@@ -54,6 +54,7 @@ _GCP_PLATFORM_VARIABLES = (
     "K_CONFIGURATION",
     "GAE_SERVICE",
     "CLOUD_RUN_WORKER_POOL",
+    "CLOUD_RUN_INSTANCE",
     "CLOUD_RUN_JOB",
     "CLOUD_RUN_EXECUTION",
     "CLOUD_RUN_TASK_INDEX",
@@ -614,6 +615,19 @@ class TestGcpEnvironmentResourceDetectors:
         self, monkeypatch, caplog, scenario
     ):
         _on_a_gcp_fixture(monkeypatch, scenario)
+
+        assert environment_resource_detectors("gcp,host", []) is None
+        assert _warnings(caplog) == []
+
+    def test_keeps_the_upstream_gcp_detectors_on_a_cloud_run_instance(
+        self, monkeypatch, caplog
+    ):
+        root = _GCP_FIXTURES / "cloud-run-worker-pool" / "root"
+        monkeypatch.setattr(cloud_configuration, "_ROOT", str(root))
+        monkeypatch.setattr(
+            cloud_configuration, "_platform_is_known", _REAL_PLATFORM_IS_KNOWN
+        )
+        monkeypatch.setenv("CLOUD_RUN_INSTANCE", "my-instance")
 
         assert environment_resource_detectors("gcp,host", []) is None
         assert _warnings(caplog) == []

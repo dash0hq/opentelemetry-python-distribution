@@ -747,7 +747,7 @@ class TestDiagnosticHelperNaming(unittest.TestCase):
 class TestDiagnosticRecords(unittest.TestCase):
     """Every diagnostic is one line, one JSON object, written only to stderr.
 
-    The messages embed foreign text: a command line, an exception message, a
+    The messages embed foreign text: a script name, an exception message, a
     package version. None of it may be able to break the record."""
 
     def setUp(self):
@@ -767,7 +767,7 @@ class TestDiagnosticRecords(unittest.TestCase):
 
     def run_script_rejecting_python_version(self, argv=None, stream=None):
         """Run the script through the version gate, which emits exactly one
-        warning, embedding " ".join(sys.argv) in it."""
+        warning about the Python version."""
         mock_site = "/mock/site-packages"
         stream = StringIO() if stream is None else stream
         argv = ["python", "app.py"] if argv is None else argv
@@ -795,13 +795,28 @@ class TestDiagnosticRecords(unittest.TestCase):
         return records
 
     def test_quotes_and_backslashes_in_the_message_stay_parseable(self):
-        """An everyday command line carries both: python -c 'print("hi")'."""
-        argv = ["python", "-c", 'print("hi")', "--path", "C:\\tmp"]
-        output = self.run_script_rejecting_python_version(argv=argv).getvalue()
+        script = 'C:\\tmp\\a"b.py'
+        output = self.run_script_rejecting_python_version(argv=[script]).getvalue()
 
         records = self.parsed_records(output)
         self.assertEqual(len(records), 1)
-        self.assertIn('python -c print("hi") --path C:\\tmp', records[0]["message"])
+        self.assertIn(script, records[0]["message"])
+
+    def test_deactivation_warning_omits_argument_values(self):
+        argv = ["worker.py", "--token=example-value", "private-input"]
+        output = self.run_script_rejecting_python_version(argv=argv).getvalue()
+
+        message = self.parsed_records(output)[0]["message"]
+        self.assertIn("worker.py", message)
+        self.assertIn("args=2", message)
+        self.assertNotIn("example-value", output)
+        self.assertNotIn("private-input", output)
+
+    def test_empty_argv_still_logs_the_deactivation_reason(self):
+        output = self.run_script_rejecting_python_version(argv=[]).getvalue()
+        self.assertIn(
+            "unsupported Python version", self.parsed_records(output)[0]["message"]
+        )
 
     def test_a_multi_line_message_stays_one_record(self):
         """Exception text routinely spans several lines, and a JSON-per-line

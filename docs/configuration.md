@@ -7,6 +7,7 @@
 | `DASH0_OTEL_COLLECTOR_BASE_URL` | **Required.** OTLP endpoint to export to. If unset, the distribution disables itself entirely and sets `OTEL_SDK_DISABLED=true`. A value that cannot be parsed can disable it too; see [Malformed endpoints](#malformed-endpoints). |
 | `DASH0_DISABLE` | Set to `true` to disable the distribution entirely. The SDK becomes a no-op. |
 | `DASH0_AUTOMATIC_SERVICE_NAME` | Set to `false` to opt out of detected `service.name` and `service.version`. |
+| `DASH0_AWS_RESOURCE_DETECTION` | Set to `false` to turn off the `dash0_aws` resource detector, which adds the `cloud.*` attributes and more on EC2 and ECS, on both configuration paths. See [Resource detection](resource-detection.md#aws-detector-dash0_aws). |
 | `DASH0_BOOTSTRAP_SPAN` | Name of a single span to emit once at startup. Useful for confirming the distribution is active. |
 | `DASH0_FLUSH_ON_SIGTERM_SIGINT` | Set to `true` to flush all telemetry (traces, metrics, logs) on `SIGTERM` or `SIGINT` before exiting. Signal handlers can only be installed from the main thread; if the distribution is configured from a non-main thread, this setting is silently ignored. |
 
@@ -23,7 +24,7 @@ The following variables are relevant to the distribution's behavior:
 | `OTEL_METRICS_EXPORTER` | `otlp_proto_http` | Pure-Python OTLP/HTTP exporter. |
 | `OTEL_LOGS_EXPORTER` | `otlp_proto_http` | Pure-Python OTLP/HTTP exporter. |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` | Set to `grpc` for OTLP/gRPC. |
-| `OTEL_TRACES_SAMPLER` | `always_on` | The SDK records and exports every span, whatever an incoming trace context says. See [Sampling](#sampling). Declarative configuration (`OTEL_CONFIG_FILE`) never reads it. |
+| `OTEL_TRACES_SAMPLER` | `always_on` | The SDK records and exports every span, whatever an incoming trace context says. Applied directly; the variable itself stays unset. See [Sampling](#sampling). Declarative configuration (`OTEL_CONFIG_FILE`) never reads it, and the distribution defaults the file's sampler to `always_on` instead. |
 | `OTEL_PROPAGATORS` | `tracecontext,baggage,xray` | Installed directly; the variable itself stays unset. Reads and writes W3C `traceparent`, W3C `baggage`, and AWS `X-Amzn-Trace-Id`. See [Propagation](#propagation). Declarative configuration (`OTEL_CONFIG_FILE`) never reads it. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Value of `DASH0_OTEL_COLLECTOR_BASE_URL` | Derived automatically; override if needed. See [Malformed endpoints](#malformed-endpoints). |
 | `OTEL_EXPORTER_OTLP_HEADERS` | — | Headers sent with every OTLP request. Required for Dash0 authentication: `Authorization=Bearer <token>,Dash0-Dataset=default`. |
@@ -33,7 +34,7 @@ The following variables are relevant to the distribution's behavior:
 | `OTEL_RESOURCE_ATTRIBUTES` | — | Additional resource attributes. The distro reads this to detect whether `service.name` is already set, and appends its own detected attributes (`telemetry.distro.*`, `k8s.pod.uid`) to it. |
 | `OTEL_PYTHON_DISABLED_INSTRUMENTATIONS` | — | Comma-separated list of instrumentor entry-point names to skip (e.g. `flask,redis`). Honored by the auto-instrumentation loader. |
 | `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS` | — | Comma-separated resource detector names, honored by the SDK's environment-based configuration. Declarative configuration (`OTEL_CONFIG_FILE`) never reads it. |
-| `OTEL_CONFIG_FILE` | `/etc/opentelemetry/python/otel-config.yaml` when that file exists | Path to a declarative SDK configuration file, which takes over from every variable above that configures providers, exporters or the resource. List the `dash0_*` detectors in the file to keep `telemetry.distro.*`, `k8s.pod.uid` and the `service.name` fallback. The gate checks no endpoint variable while this file is in effect, because the SDK builds its exporters from the file and reads none of them. See [Configuration file](#configuration-file). |
+| `OTEL_CONFIG_FILE` | `/etc/opentelemetry/python/otel-config.yaml` when that file exists | Path to a declarative SDK configuration file, which takes over from every variable above that configures providers, exporters or the resource. List the `dash0_*` detectors in the file to keep `telemetry.distro.*`, `k8s.pod.uid` and the `service.name` fallback; `dash0_aws` runs without being named. The gate checks no endpoint variable while this file is in effect, because the SDK builds its exporters from the file and reads none of them. See [Configuration file](#configuration-file). |
 
 ## Malformed endpoints
 
@@ -70,8 +71,11 @@ In file mode the SDK ignores the `OTEL_*` variables in the table above unless th
 
 ## Sampling
 
-The distribution sets `OTEL_TRACES_SAMPLER` to `always_on`.
+When you set no sampler, the distribution uses `always_on`.
 The SDK records and exports every span your application starts.
+Under environment configuration, the distribution hands `always_on` to the SDK when `OTEL_TRACES_SAMPLER` is unset or empty.
+It does not write the variable, so child processes keep their own default.
+Under a configuration file, it sets `tracer_provider.sampler` to `always_on`.
 
 OpenTelemetry's own default is `parentbased_always_on`.
 This is the only default the distribution sets to something other than the specification's value.
@@ -95,6 +99,8 @@ export OTEL_TRACES_SAMPLER=parentbased_traceidratio
 export OTEL_TRACES_SAMPLER_ARG=0.1
 ```
 
+Under a configuration file, declare `tracer_provider.sampler` instead, as described in [Sampling in a configuration file](#sampling-in-a-configuration-file).
+
 Your application exports more spans than it would under `parentbased_always_on`, which costs CPU in the process and bandwidth to your collector.
 Cut the volume with Signal Control, or with a sampling processor in a collector you run, rather than in the SDK.
 
@@ -102,9 +108,16 @@ Outgoing requests now carry a `traceparent` with the sampled flag set.
 A downstream service still on `parentbased_always_on` will sample the traces you start.
 That is `ParentBased` deferring to an incoming flag again, this time in someone else's process rather than yours.
 
+### Sampling in a configuration file
+
 Declarative configuration does not read `OTEL_TRACES_SAMPLER`.
-When `OTEL_CONFIG_FILE` is set and the file omits `sampler`, the OpenTelemetry default applies.
-Declare the sampler in the file to get the same behavior:
+When the file has a `tracer_provider` block without a `sampler`, the distribution sets the sampler to `always_on`.
+This applies to a file named by `OTEL_CONFIG_FILE` and to the default file alike.
+Without the distribution, the OpenTelemetry default for a file would be `parent_based` with an `always_on` root.
+
+A file without a `tracer_provider` block gets no sampler, because it configures no tracing at all.
+
+Declare the sampler in the file to override the default:
 
 ```yaml
 tracer_provider:
@@ -113,7 +126,10 @@ tracer_provider:
         exporter:
           otlp_http: {}
   sampler:
-    always_on: {}
+    parent_based:
+      root:
+        trace_id_ratio_based:
+          ratio: 0.1
 ```
 
 A `tracer_provider` block must contain `processors`.

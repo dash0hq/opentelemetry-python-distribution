@@ -36,9 +36,10 @@ What you get
   ``OTEL_EXPORTER_OTLP_PROTOCOL=grpc`` (or a per-signal
   ``OTEL_EXPORTER_OTLP_<SIGNAL>_PROTOCOL``) is set.
 - **Sensible, injection-friendly defaults**: enable/disable gate, a required
-  collector endpoint, a Kubernetes pod-UID resource detector, a service-name
-  fallback, a ``telemetry.distro.name`` marker, an optional startup span, and
-  graceful flushing on ``SIGTERM``/``SIGINT``.
+  collector endpoint, a Kubernetes pod-UID resource detector, an AWS resource
+  detector for EC2 and ECS, a service-name fallback, a
+  ``telemetry.distro.name`` marker, an optional startup span, and graceful
+  flushing on ``SIGTERM``/``SIGINT``.
 - **An injector-ready bootstrap script**: the wheel ships the
   ``sitecustomize.py`` that the OpenTelemetry injector triggers via
   ``PYTHONPATH`` (``dash0/opentelemetry/injector/sitecustomize.py``), with
@@ -121,6 +122,8 @@ Configuration
      - ``true`` disables the distribution entirely (SDK becomes a no-op).
    * - ``DASH0_AUTOMATIC_SERVICE_NAME``
      - ``false`` opts out of the entrypoint-derived ``service.name`` fallback.
+   * - ``DASH0_AWS_RESOURCE_DETECTION``
+     - ``false`` turns off the ``dash0_aws`` resource detector for EC2 and ECS.
    * - ``DASH0_BOOTSTRAP_SPAN``
      - Emit a single span with this name once at startup.
    * - ``DASH0_FLUSH_ON_SIGTERM_SIGINT``

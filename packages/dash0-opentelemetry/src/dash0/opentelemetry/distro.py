@@ -5,8 +5,6 @@ by ``opentelemetry-instrument`` when the Dash0 distribution is installed. It run
 before the configurator, so it is where the distribution:
 
 * gates itself off if disabled or if no collector endpoint is configured;
-* defaults the sampler to ``always_on``, so an incoming trace context cannot
-  decide whether this process is traced;
 * defaults the propagators to ``tracecontext,baggage,xray``, so a trace keeps its
   context across AWS load balancers and services that speak X-Ray;
 * selects the pure-Python OTLP exporters (no native dependencies, safe to
@@ -14,6 +12,9 @@ before the configurator, so it is where the distribution:
   default, ``grpc`` when requested — and points them at the Dash0 collector;
 * injects the detected resource attributes (distro name/version, a fallback
   service name, and the Kubernetes pod UID) so the SDK's Resource picks them up;
+* drops the upstream AWS detectors that ``dash0_aws`` replaces from
+  ``OTEL_EXPERIMENTAL_RESOURCE_DETECTORS`` before the SDK is imported, since
+  the SDK builds a Resource at import time;
 * activates every instrumentor defensively, so a single failing instrumentor
   cannot abort auto-instrumentation of an injected process.
 
@@ -49,9 +50,8 @@ from ._environment_variables import (
     OTEL_PROPAGATORS,
     OTEL_SDK_DISABLED,
     OTEL_TRACES_EXPORTER,
-    OTEL_TRACES_SAMPLER,
 )
-from .configurator import sdk_configuration_error
+from .aws_configuration import drop_upstream_aws_detectors_from_environment
 from .resource import apply_detected_resource_attributes
 from .settings import evaluate_gate
 from .version import __version__
@@ -71,8 +71,6 @@ _PYPROTO_EXPORTERS_BY_PROTOCOL = {
 }
 
 _DEFAULT_PROTOCOL = _HTTP_PROTOCOL
-
-_DEFAULT_SAMPLER = "always_on"
 
 
 def _default_propagator():
@@ -186,7 +184,6 @@ class Dash0Distro(BaseDistro):
             )
             return
 
-        environ.setdefault(OTEL_TRACES_SAMPLER, _DEFAULT_SAMPLER)
         # An empty value counts as unset, as the specification requires. The
         # propagator is installed directly: opentelemetry.propagate has already
         # read OTEL_PROPAGATORS on import, and writing the variable would leak
@@ -247,6 +244,8 @@ class Dash0Distro(BaseDistro):
                     signal_endpoint,
                 )
 
+        drop_upstream_aws_detectors_from_environment()
+
         try:
             apply_detected_resource_attributes(__version__)
         except Exception:  # pylint: disable=broad-except
@@ -256,6 +255,10 @@ class Dash0Distro(BaseDistro):
             )
 
     def load_instrumentor(self, entry_point, **kwargs):
+        # Imported here: the configurator imports the SDK, whose logs module
+        # builds a Resource at import time, which _configure has to precede.
+        from .configurator import sdk_configuration_error
+
         enabled, _ = evaluate_gate()
         if not enabled or sdk_configuration_error() is not None:
             return

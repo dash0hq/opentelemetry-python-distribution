@@ -22,6 +22,9 @@ DASH0_BOOTSTRAP_SPAN = "DASH0_BOOTSTRAP_SPAN"
 DASH0_FLUSH_ON_SIGTERM_SIGINT = "DASH0_FLUSH_ON_SIGTERM_SIGINT"
 """Set to ``true`` to flush telemetry on SIGTERM/SIGINT before exiting."""
 
+DASH0_AWS_RESOURCE_DETECTION = "DASH0_AWS_RESOURCE_DETECTION"
+"""Set to ``false`` to turn off the ``dash0_aws`` resource detector."""
+
 
 # --- Standard OpenTelemetry variables the distribution defaults ---
 

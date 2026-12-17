@@ -295,26 +295,16 @@ def test_configure_does_not_override_explicit_configuration(monkeypatch):
     assert os.environ[OTEL_TRACES_EXPORTER] == "console"
 
 
-def test_configure_defaults_sampler_to_always_on(monkeypatch):
+@pytest.mark.parametrize("enabled", [True, False])
+def test_configure_never_writes_the_sampler(enabled, monkeypatch):
+    """The configurator passes the ``always_on`` default to the SDK directly.
+
+    Writing it to the environment would hand it to every child process,
+    including ones that do not run this distribution.
+    """
     monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
-
-    Dash0Distro().configure()
-
-    assert os.environ[OTEL_TRACES_SAMPLER] == "always_on"
-
-
-def test_configure_does_not_override_explicit_sampler(monkeypatch):
-    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
-    monkeypatch.setenv(OTEL_TRACES_SAMPLER, "parentbased_traceidratio")
-
-    Dash0Distro().configure()
-
-    assert os.environ[OTEL_TRACES_SAMPLER] == "parentbased_traceidratio"
-
-
-def test_configure_sets_no_sampler_when_disabled(monkeypatch):
-    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
-    monkeypatch.setenv(DASH0_DISABLE, "true")
+    if not enabled:
+        monkeypatch.setenv(DASH0_DISABLE, "true")
 
     Dash0Distro().configure()
 

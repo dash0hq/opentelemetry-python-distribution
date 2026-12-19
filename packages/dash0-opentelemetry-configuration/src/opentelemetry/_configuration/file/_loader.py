@@ -234,6 +234,11 @@ def load_config_file(
     try:
         with open(path, encoding="utf-8") as config_file:
             content = config_file.read()
+    except UnicodeDecodeError as exc:
+        _logger.exception("Failed to decode configuration file: %s", file_path)
+        raise ConfigurationError(
+            f"Failed to decode configuration file: {file_path} (encoding: utf-8)"
+        ) from exc
     except OSError as exc:
         _logger.exception("Failed to read configuration file: %s", file_path)
         raise ConfigurationError(f"Failed to read configuration file: {file_path}") from exc

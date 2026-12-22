@@ -21,7 +21,7 @@ _FIXTURES = Path(__file__).parent / "fixtures" / "aws"
 _TEST_TIMEOUT_SECONDS = 0.2
 
 # The opt-out variable is read where the distribution adds the detector, not
-# by detect_aws, so test_aws_configuration.py covers this scenario.
+# by detect_aws, so test_cloud_configuration.py covers this scenario.
 _SKIPPED_AT_FUNCTION_LEVEL = {"opt-out"}
 
 _SCENARIOS = sorted(entry.name for entry in _FIXTURES.iterdir() if entry.is_dir())

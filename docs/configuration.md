@@ -8,6 +8,7 @@
 | `DASH0_DISABLE` | Set to `true` to disable the distribution entirely. The SDK becomes a no-op. |
 | `DASH0_AUTOMATIC_SERVICE_NAME` | Set to `false` to opt out of detected `service.name` and `service.version`. |
 | `DASH0_AWS_RESOURCE_DETECTION` | Set to `false` to turn off the `dash0_aws` resource detector, which adds the `cloud.*` attributes and more on EC2 and ECS, on both configuration paths. See [Resource detection](resource-detection.md#aws-detector-dash0_aws). |
+| `DASH0_GCP_RESOURCE_DETECTION` | Set to `false` to turn off the `dash0_gcp` resource detector, which adds the `cloud.*` attributes and more on Compute Engine and Cloud Run, on both configuration paths. See [Resource detection](resource-detection.md#gcp-detector-dash0_gcp). |
 | `DASH0_BOOTSTRAP_SPAN` | Name of a single span to emit once at startup. Useful for confirming the distribution is active. |
 | `DASH0_FLUSH_ON_SIGTERM_SIGINT` | Set to `true` to flush all telemetry (traces, metrics, logs) on `SIGTERM` or `SIGINT` before exiting. Signal handlers can only be installed from the main thread; if the distribution is configured from a non-main thread, this setting is silently ignored. |
 
@@ -34,7 +35,7 @@ The following variables are relevant to the distribution's behavior:
 | `OTEL_RESOURCE_ATTRIBUTES` | — | Additional resource attributes. The distro reads this to detect whether `service.name` is already set, and appends its own detected attributes (`telemetry.distro.*`, `k8s.pod.uid`) to it. |
 | `OTEL_PYTHON_DISABLED_INSTRUMENTATIONS` | — | Comma-separated list of instrumentor entry-point names to skip (e.g. `flask,redis`). Honored by the auto-instrumentation loader. |
 | `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS` | — | Comma-separated resource detector names, honored by the SDK's environment-based configuration. Declarative configuration (`OTEL_CONFIG_FILE`) never reads it. |
-| `OTEL_CONFIG_FILE` | `/etc/opentelemetry/python/otel-config.yaml` when that file exists | Path to a declarative SDK configuration file, which takes over from every variable above that configures providers, exporters or the resource. List the `dash0_*` detectors in the file to keep `telemetry.distro.*`, `k8s.pod.uid` and the `service.name` fallback; `dash0_aws` runs without being named. The gate checks no endpoint variable while this file is in effect, because the SDK builds its exporters from the file and reads none of them. See [Configuration file](#configuration-file). |
+| `OTEL_CONFIG_FILE` | `/etc/opentelemetry/python/otel-config.yaml` when that file exists | Path to a declarative SDK configuration file, which takes over from every variable above that configures providers, exporters or the resource. List the `dash0_*` detectors in the file to keep `telemetry.distro.*`, `k8s.pod.uid` and the `service.name` fallback; `dash0_aws` and `dash0_gcp` run without being named. The gate checks no endpoint variable while this file is in effect, because the SDK builds its exporters from the file and reads none of them. See [Configuration file](#configuration-file). |
 
 ## Malformed endpoints
 

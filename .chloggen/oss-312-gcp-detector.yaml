@@ -1,0 +1,43 @@
+# Use this template to create a changelog entry for release notes. Create one
+# with:
+#   go run go.opentelemetry.io/build-tools/chloggen@v0.30.0 new --config .chloggen/config.yaml --filename <slug>
+
+# One of 'breaking', 'deprecation', 'new_component', 'enhancement', 'bug_fix'.
+change_type: enhancement
+
+# A single word describing the area of concern (e.g. distro, pyproto, exporter,
+# resource-detectors, deps, ci, release, docs).
+component: resource-detectors
+
+# A brief description of the change. Surround your text with quotes ("") if it
+# needs to start with a backtick (`).
+note: Detect the GCP platform on Compute Engine and Cloud Run by default, with the new dash0_gcp resource detector
+
+# One or more tracking issues related to the change. At least one is required.
+issues: [244]
+
+# (Optional) One or more lines of additional information to render under the
+# primary note. These lines are padded with 2 spaces and inserted directly into
+# the document. Use pipe (|) for multiline entries.
+subtext: |
+  On Compute Engine and on Cloud Run services, jobs and functions, services
+  now report ``cloud.provider``, ``cloud.platform``, ``cloud.region``,
+  ``cloud.account.id`` and ``cloud.resource_id``, plus ``cloud.availability_zone``,
+  ``host.*`` and ``gcp.gce.*`` on Compute Engine and the ``faas.*`` and
+  ``gcp.cloud_run.job.*`` attributes on Cloud Run. This works with and without
+  a configuration file, and neither ``OTEL_EXPERIMENTAL_RESOURCE_DETECTORS``
+  nor the file has to name the detector. Off GCP it reads a few files and
+  makes no network call. On Kubernetes, GKE included, it adds nothing.
+  Attributes set in ``OTEL_RESOURCE_ATTRIBUTES`` or the file still win. A named
+  upstream ``gcp`` or ``gcp_resource_detector`` detector is replaced with
+  ``dash0_gcp``, with a warning, except on Cloud Functions (1st gen), App
+  Engine, and Cloud Run worker pools and instances. Set ``DASH0_GCP_RESOURCE_DETECTION=false``
+  to turn it off.
+
+# If your change doesn't affect end users or the exported elements of any package,
+# you should instead start your pull request title with "chore" or use the "Skip
+# Changelog" label.
+# Optional: The change log or logs in which this entry should be included.
+# e.g. '[user]'. Include 'user' if the change is relevant to end users.
+# Default: '[user]'
+change_logs: []

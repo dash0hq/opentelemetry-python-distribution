@@ -7,7 +7,7 @@ the test needs to see the SDK's own error.
 """
 
 import pytest
-from dash0.opentelemetry import aws_configuration
+from dash0.opentelemetry import cloud_configuration
 from dash0.opentelemetry import configurator as configurator_module
 from dash0.opentelemetry import settings as settings_module
 from dash0.opentelemetry._environment_variables import (
@@ -133,7 +133,11 @@ def test_environment_variables_get_dash0_aws_only_while_the_sdk_configures(
     default_config_file, monkeypatch
 ):
     seen = []
-    monkeypatch.setattr(aws_configuration, "_platform_is_known", lambda: True)
+    monkeypatch.setattr(
+        cloud_configuration,
+        "_platform_is_known",
+        lambda detector: detector.name == "dash0_aws",
+    )
     monkeypatch.setattr(
         sdk_configuration,
         "_initialize_components",
@@ -213,7 +217,11 @@ def test_config_files_get_dash0_aws(
     explicit, tmp_path, default_config_file, monkeypatch
 ):
     configured = []
-    monkeypatch.setattr(aws_configuration, "_platform_is_known", lambda: True)
+    monkeypatch.setattr(
+        cloud_configuration,
+        "_platform_is_known",
+        lambda detector: detector.name == "dash0_aws",
+    )
     monkeypatch.setattr(configuration, "configure_sdk", configured.append)
     if explicit:
         path = tmp_path / "explicit.yaml"

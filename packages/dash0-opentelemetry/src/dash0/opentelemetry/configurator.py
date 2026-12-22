@@ -15,11 +15,10 @@ itself from environment variables. An ``OTEL_CONFIG_FILE`` that names a missing
 file is still honored, so the SDK reports the error instead of the distribution
 silently picking another file.
 
-On both paths the configurator adds the ``dash0_aws`` resource detector,
-which nobody has to name. It loads a configuration file itself to place the
-detector in the parsed file, and sets ``OTEL_EXPERIMENTAL_RESOURCE_DETECTORS``
-only while the SDK builds its Resource. See
-:mod:`~dash0.opentelemetry.aws_configuration`.
+On both paths the configurator adds the Dash0 cloud resource detectors, which
+nobody has to name. It loads a configuration file itself to place them in the
+parsed file, and sets ``OTEL_EXPERIMENTAL_RESOURCE_DETECTORS`` only while the
+SDK builds its Resource. See :mod:`~dash0.opentelemetry.cloud_configuration`.
 
 When the user sets no sampler, the SDK ends up with ``always_on`` rather than
 ``parent_based(always_on)``, so an incoming trace context does not decide
@@ -50,9 +49,9 @@ from ._environment_variables import (
     DASH0_FLUSH_ON_SIGTERM_SIGINT,
     OTEL_TRACES_SAMPLER,
 )
-from .aws_configuration import (
-    dash0_aws_in_environment,
-    file_with_dash0_aws,
+from .cloud_configuration import (
+    cloud_detectors_in_environment,
+    file_with_cloud_detectors,
     user_detectors_restored,
 )
 from .settings import declarative_config_in_effect, evaluate_gate, is_true
@@ -137,12 +136,12 @@ class Dash0Configurator(_OTelSDKConfigurator):
                 )
                 with user_detectors_restored():
                     configure_sdk(
-                        file_with_dash0_aws(load_config_file(default_config_file))
+                        file_with_cloud_detectors(load_config_file(default_config_file))
                     )
                 _default_the_file_sampler_to_always_on(trace.get_tracer_provider())
             elif declarative_config_in_effect():
-                # Loaded here rather than by the SDK, so dash0_aws can be
-                # placed in the parsed file. Imported here, as the SDK does.
+                # Loaded here rather than by the SDK, so the cloud detectors can
+                # be placed in the parsed file. Imported here, as the SDK does.
                 from opentelemetry.configuration import (
                     configure_sdk,
                     load_config_file,
@@ -150,7 +149,9 @@ class Dash0Configurator(_OTelSDKConfigurator):
 
                 with user_detectors_restored():
                     configure_sdk(
-                        file_with_dash0_aws(load_config_file(environ[OTEL_CONFIG_FILE]))
+                        file_with_cloud_detectors(
+                            load_config_file(environ[OTEL_CONFIG_FILE])
+                        )
                     )
                 _default_the_file_sampler_to_always_on(trace.get_tracer_provider())
             else:
@@ -158,7 +159,7 @@ class Dash0Configurator(_OTelSDKConfigurator):
                     # Passed to the SDK rather than written to the environment,
                     # so child processes keep their own default.
                     kwargs.setdefault("sampler", ALWAYS_ON)
-                with dash0_aws_in_environment():
+                with cloud_detectors_in_environment():
                     super()._configure(**kwargs)
         except Exception as error:  # pylint: disable=broad-except
             # The caller may re-raise into the application, so catch it here.

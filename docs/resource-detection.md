@@ -1,6 +1,6 @@
 # Resource detection
 
-The distribution ships four resource detectors registered as standard OpenTelemetry entry points.
+The distribution ships six resource detectors registered as standard OpenTelemetry entry points.
 They are activated automatically when the distribution runs and can also be referenced explicitly via `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS`.
 
 ## Distribution detector (`dash0_distribution`)
@@ -167,6 +167,64 @@ The variable also wins over a configuration file or an `OTEL_EXPERIMENTAL_RESOUR
 
 If detection fails, the detector leaves out the attributes it would have given and logs the error at debug level.
 
+## GCP detector (`dash0_gcp`)
+
+Adds the attributes that describe the Google Cloud platform the application runs on.
+It runs by default on both configuration paths, without being named in `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS` or a configuration file.
+
+The detector decides where it runs from local files and environment variables only, and checks in this order:
+
+1. **Kubernetes**: the first line of `/etc/hosts` starts with the kubelet's `# Kubernetes-managed hosts file` header, or `KUBERNETES_SERVICE_HOST` is set.
+   The detector adds nothing, because the Dash0 operator sets the GCP attributes on GKE.
+2. **Cloud Functions (1st gen), App Engine, and Cloud Run worker pools and instances**: `FUNCTION_TARGET` is set without `K_CONFIGURATION`, `GAE_SERVICE` is set, `CLOUD_RUN_WORKER_POOL` is set, or `CLOUD_RUN_INSTANCE` is set.
+   The detector adds nothing.
+3. **Cloud Run job**: `CLOUD_RUN_JOB` is set.
+4. **Cloud Run service**: `K_SERVICE` and `K_CONFIGURATION` are set.
+   This includes Cloud Run functions, however they were deployed.
+5. **Compute Engine**: `/sys/class/dmi/id/product_name` starts with `Google`.
+   This includes a container on a VM.
+   Windows has no such file, so on a Windows VM the detector adds nothing.
+
+Anywhere else, the detector adds nothing and makes no network call.
+For checks 3 to 5, it then asks the metadata server for the project ID and the attributes below.
+
+| Attribute | Compute Engine | Cloud Run service | Cloud Run job |
+|---|---|---|---|
+| `cloud.provider` | `gcp` | `gcp` | `gcp` |
+| `cloud.platform` | `gcp_compute_engine` | `gcp_cloud_run` | `gcp_cloud_run` |
+| `cloud.account.id` | The project ID | The project ID | The project ID |
+| `cloud.region` | Yes | Yes | Yes |
+| `cloud.availability_zone` | Yes | No | No |
+| `cloud.resource_id` | `//compute.googleapis.com/projects/<project>/zones/<zone>/instances/<name>` | `//run.googleapis.com/projects/<project>/locations/<region>/services/<service>` | `//run.googleapis.com/projects/<project>/locations/<region>/jobs/<job>` |
+| `host.id`, `host.name`, `host.type`, `host.image.name` | The instance ID, name, machine type and image | No | No |
+| `gcp.gce.instance.name`, `gcp.gce.instance.hostname` | Yes | No | No |
+| `gcp.gce.instance_group_manager.name`, and `.zone` or `.region` | In a managed instance group | No | No |
+| `faas.name` | No | `K_SERVICE` | `CLOUD_RUN_JOB` |
+| `faas.version` | No | `K_REVISION` | No |
+| `faas.instance` | No | The instance ID | The instance ID |
+| `gcp.cloud_run.job.execution`, `gcp.cloud_run.job.task_index` | No | No | `CLOUD_RUN_EXECUTION`, and `CLOUD_RUN_TASK_INDEX` as an integer |
+
+**Startup cost.** Detection runs synchronously while the SDK starts.
+On Compute Engine and Cloud Run, the detector sends one request per attribute to the metadata server, all at once, and gives up after one second, without retries.
+Each request usually takes a few milliseconds.
+It calls `169.254.169.254` rather than `metadata.google.internal`, so it never waits for DNS.
+`GCE_METADATA_HOST` replaces that address.
+If the metadata server does not answer, only the attributes from the environment are set.
+Off GCP, the detector reads a few files and makes no network call.
+
+**Precedence.** The detector runs after every other detector, so on Compute Engine `host.id` is the instance ID rather than the machine ID the `host` detector reports.
+Attributes set with `OTEL_RESOURCE_ATTRIBUTES`, or under `resource.attributes` and `resource.attributes_list` in a configuration file, take precedence over it.
+`dash0_gcp` and `dash0_aws` can both be on, because their checks never match on the same machine.
+
+**Upstream GCP detectors.** If you install `opentelemetry-resourcedetector-gcp` and name `gcp` or `gcp_resource_detector` in `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS` or a configuration file, the distribution uses `dash0_gcp` in their place and logs a warning for each.
+On Cloud Functions (1st gen), App Engine, and Cloud Run worker pools and instances, they stay, because `dash0_gcp` adds nothing there.
+
+**Turning it off.** Set `DASH0_GCP_RESOURCE_DETECTION=false`.
+The upstream GCP detectors then run as configured.
+The variable also wins over a configuration file or an `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS` value that names `dash0_gcp`: the distribution drops that entry and logs a warning.
+
+If detection fails, the detector leaves out the attributes it would have given and logs the error at debug level.
+
 ## Using detectors explicitly
 
 **You normally do not need this.**
@@ -177,7 +235,7 @@ No explicit detector configuration is required.
 **When you do need it: `OTEL_CONFIG_FILE`.**
 The experimental declarative SDK configuration (`OTEL_CONFIG_FILE`) runs only the detectors your config file lists, and it does not read `OTEL_RESOURCE_ATTRIBUTES` or `OTEL_SERVICE_NAME` by itself.
 It does substitute environment variables, so you can still feed both in by naming them explicitly.
-Apart from `dash0_aws`, which runs without being named, the distro adds nothing to that file, so name the detectors yourself to keep `telemetry.distro.*`, `k8s.pod.uid` and the `service.name` fallback:
+Apart from `dash0_aws` and `dash0_gcp`, which run without being named, the distro adds nothing to that file, so name the detectors yourself to keep `telemetry.distro.*`, `k8s.pod.uid` and the `service.name` fallback:
 
 ```yaml
 file_format: "1.0"
@@ -215,7 +273,7 @@ Besides the `dash0_*` detectors, a file can name the upstream ones:
 `host` already includes `os`, so a file that lists it does not need `os` as well.
 The distribution has no `container` detector, so `container.id` is not reported in either mode.
 
-The file above names only the `dash0_*` detectors, so it reports the same resource as the default execution path: `telemetry.distro.*`, `k8s.pod.uid` in Kubernetes, `service.instance.id`, the service name and the AWS attributes, but no `os.*` or `process.*` attributes, and `host.*` and `container.*` attributes only on AWS.
+The file above names only the `dash0_*` detectors, so it reports the same resource as the default execution path: `telemetry.distro.*`, `k8s.pod.uid` in Kubernetes, `service.instance.id`, the service name and the AWS and GCP attributes, but no `os.*` or `process.*` attributes, `host.*` attributes only on EC2, ECS on EC2 and Compute Engine, and `container.*` attributes only on ECS.
 Only `telemetry.auto.version` is missing, which the default execution path reports.
 
 Each detector is independent, so list only the ones you want.
@@ -229,5 +287,5 @@ Declarative configuration never reads it, so setting it alongside `OTEL_CONFIG_F
 This applies to the `opentelemetry-instrument` path, not the `OTEL_CONFIG_FILE` one.
 The SDK always appends `service_instance` and `otel` (the `OTELResourceDetector`) to whatever you list.
 You do not need to add them yourself, and you cannot remove them by omitting them.
-On ECS and EC2, the distribution adds `dash0_aws` while the SDK builds its resource, after the detectors you list and before `otel`.
+On ECS and EC2, the distribution adds `dash0_aws`, and on Compute Engine and Cloud Run `dash0_gcp`, while the SDK builds its resource, after the detectors you list and before `otel`.
 It leaves the variable as you set it, so child processes inherit your value.

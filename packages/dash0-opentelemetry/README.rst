@@ -66,6 +66,9 @@ Resource detectors (``opentelemetry_resource_detector``)
       ``aws.*`` attributes on EC2 and ECS. It runs without being named, on
       both paths, unless ``DASH0_AWS_RESOURCE_DETECTION=false``;
     * ``dash0_distribution`` — ``telemetry.distro.name``/``telemetry.distro.version``;
+    * ``dash0_gcp`` — the ``cloud.*``, ``host.*``, ``faas.*`` and ``gcp.*``
+      attributes on Compute Engine and Cloud Run. It runs without being
+      named, on both paths, unless ``DASH0_GCP_RESOURCE_DETECTION=false``;
     * ``dash0_kubernetes`` — ``k8s.pod.uid``;
     * ``dash0_service_name`` — wraps the upstream service detection (a
       process-stable ``service.instance.id`` and ``service.name`` from
@@ -81,11 +84,12 @@ Resource detectors (``opentelemetry_resource_detector``)
     the file lists, and does not read ``OTEL_RESOURCE_ATTRIBUTES`` or
     ``OTEL_SERVICE_NAME`` by itself, although it does substitute environment
     variables, so both can be named explicitly. The distro adds nothing to the
-    file apart from ``dash0_aws``, so a user who wants ``telemetry.distro.*``,
-    ``k8s.pod.uid`` or the ``service.name`` fallback names the detectors
-    themselves. The Ruby and JavaScript distributions handle the ``dash0_*``
-    detectors the same way, though the complete resource still differs
-    between them because the SDKs ship different built-in detectors.
+    file apart from ``dash0_aws`` and ``dash0_gcp``, so a user who wants
+    ``telemetry.distro.*``, ``k8s.pod.uid`` or the ``service.name`` fallback
+    names the detectors themselves. The Ruby and JavaScript distributions
+    handle the ``dash0_*`` detectors the same way, though the complete
+    resource still differs between them because the SDKs ship different
+    built-in detectors.
 
 Instrumentations
 ================
@@ -134,6 +138,13 @@ Ported from the Node.js distribution's custom detectors:
   endpoint) or EC2 (reads DMI and cloud-init's ``instance-data.json``, then
   IMDSv2 for what they lack). It runs after every other detector and replaces
   the upstream ``aws_ec2``, ``aws_ecs`` and ``aws_eks`` detectors. See
+  ``docs/resource-detection.md``.
+* **GCP** (``dash0_gcp``): decides from local files and variables whether it
+  runs on Kubernetes, Cloud Functions (1st gen), App Engine or a Cloud Run
+  worker pool or instance (adds nothing), a Cloud Run job or service, or Compute Engine
+  (DMI), then asks the metadata server for the rest. It runs after every
+  other detector and replaces the upstream ``gcp`` and
+  ``gcp_resource_detector`` detectors, except where it adds nothing. See
   ``docs/resource-detection.md``.
 
 Attributes the user sets are never overridden.
@@ -223,6 +234,7 @@ Variable                                      Effect
 ``DASH0_DISABLE``                             ``true`` disables the distribution entirely.
 ``DASH0_AUTOMATIC_SERVICE_NAME``              ``false`` opts out of the service-name fallback.
 ``DASH0_AWS_RESOURCE_DETECTION``              ``false`` turns off the ``dash0_aws`` detector.
+``DASH0_GCP_RESOURCE_DETECTION``              ``false`` turns off the ``dash0_gcp`` detector.
 ``DASH0_BOOTSTRAP_SPAN``                      Emit one span with this name at startup.
 ``DASH0_FLUSH_ON_SIGTERM_SIGINT``             ``true`` flushes telemetry on SIGTERM/SIGINT.
 ============================================  ====================================================

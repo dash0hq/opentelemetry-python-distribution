@@ -37,7 +37,8 @@ What you get
   ``OTEL_EXPORTER_OTLP_<SIGNAL>_PROTOCOL``) is set.
 - **Sensible, injection-friendly defaults**: enable/disable gate, a required
   collector endpoint, a Kubernetes pod-UID resource detector, an AWS resource
-  detector for EC2 and ECS, a service-name fallback, a
+  detector for EC2 and ECS, a GCP resource detector for Compute Engine and
+  Cloud Run, a service-name fallback, a
   ``telemetry.distro.name`` marker, an optional startup span, and graceful
   flushing on ``SIGTERM``/``SIGINT``.
 - **An injector-ready bootstrap script**: the wheel ships the
@@ -124,6 +125,9 @@ Configuration
      - ``false`` opts out of the entrypoint-derived ``service.name`` fallback.
    * - ``DASH0_AWS_RESOURCE_DETECTION``
      - ``false`` turns off the ``dash0_aws`` resource detector for EC2 and ECS.
+   * - ``DASH0_GCP_RESOURCE_DETECTION``
+     - ``false`` turns off the ``dash0_gcp`` resource detector for Compute
+       Engine and Cloud Run.
    * - ``DASH0_BOOTSTRAP_SPAN``
      - Emit a single span with this name once at startup.
    * - ``DASH0_FLUSH_ON_SIGTERM_SIGINT``

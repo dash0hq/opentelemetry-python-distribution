@@ -308,13 +308,14 @@ def test_configure_defaults_to_stable_http_and_database_semconv(value, monkeypat
     assert os.environ[OTEL_SEMCONV_STABILITY_OPT_IN] == "http,database"
 
 
-def test_configure_keeps_the_semconv_opt_in_the_user_sets(monkeypatch):
+@pytest.mark.parametrize("value", ["http/dup", "default"])
+def test_configure_keeps_the_semconv_opt_in_the_user_sets(value, monkeypatch):
     monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
-    monkeypatch.setenv(OTEL_SEMCONV_STABILITY_OPT_IN, "http/dup")
+    monkeypatch.setenv(OTEL_SEMCONV_STABILITY_OPT_IN, value)
 
     Dash0Distro().configure()
 
-    assert os.environ[OTEL_SEMCONV_STABILITY_OPT_IN] == "http/dup"
+    assert os.environ[OTEL_SEMCONV_STABILITY_OPT_IN] == value
 
 
 @pytest.mark.parametrize("enabled", [True, False])

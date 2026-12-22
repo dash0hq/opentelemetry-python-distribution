@@ -35,6 +35,10 @@ Entry points
       ``OTEL_PROPAGATORS`` is unset, so a trace keeps its context across AWS
       load balancers and services that only speak X-Ray. It does not write the
       variable, and a value you set is honored.
+    * Sets ``OTEL_SEMCONV_STABILITY_OPT_IN=http,database`` when it is unset or
+      empty, so the instrumentations emit the stable HTTP and database
+      semantic conventions and HTTP server spans carry ``user_agent.original``.
+      A value you set is honored.
     * Injects detected **resource attributes** into ``OTEL_RESOURCE_ATTRIBUTES``/
       ``OTEL_SERVICE_NAME`` (see below) so the SDK's Resource picks them up.
     * Overrides ``load_instrumentor`` to activate each instrumentor

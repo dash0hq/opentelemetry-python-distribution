@@ -183,6 +183,7 @@ The detector decides where it runs from local files and environment variables on
    This includes Cloud Run functions, however they were deployed.
 5. **Compute Engine**: `/sys/class/dmi/id/product_name` starts with `Google`.
    This includes a container on a VM.
+   Windows has no such file, so on a Windows VM the detector adds nothing.
 
 Anywhere else, the detector adds nothing and makes no network call.
 For checks 3 to 5, it then asks the metadata server for the project ID and the attributes below.

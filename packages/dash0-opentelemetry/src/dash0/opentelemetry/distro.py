@@ -7,6 +7,8 @@ before the configurator, so it is where the distribution:
 * gates itself off if disabled or if no collector endpoint is configured;
 * defaults the propagators to ``tracecontext,baggage,xray``, so a trace keeps its
   context across AWS load balancers and services that speak X-Ray;
+* defaults the instrumentations to the stable HTTP and database semantic
+  conventions, so HTTP server spans carry ``user_agent.original``;
 * selects the pure-Python OTLP exporters (no native dependencies, safe to
   inject) matching the configured OTLP protocol — ``http/protobuf`` by
   default, ``grpc`` when requested — and points them at the Dash0 collector;
@@ -49,6 +51,7 @@ from ._environment_variables import (
     OTEL_METRICS_EXPORTER,
     OTEL_PROPAGATORS,
     OTEL_SDK_DISABLED,
+    OTEL_SEMCONV_STABILITY_OPT_IN,
     OTEL_TRACES_EXPORTER,
 )
 from .cloud_configuration import drop_replaced_upstream_detectors_from_environment
@@ -71,6 +74,11 @@ _PYPROTO_EXPORTERS_BY_PROTOCOL = {
 }
 
 _DEFAULT_PROTOCOL = _HTTP_PROTOCOL
+
+# Stable HTTP and database semantic conventions, the same default the Dash0
+# Node.js distribution uses. No "/dup" mode: duplicated attributes collide with
+# the schema migration Dash0 runs on received spans.
+_DEFAULT_SEMCONV_STABILITY_OPT_IN = "http,database"
 
 
 def _default_propagator():
@@ -190,6 +198,12 @@ class Dash0Distro(BaseDistro):
         # an "xray" name into child processes that may not know it.
         if not environ.get(OTEL_PROPAGATORS):
             set_global_textmap(_default_propagator())
+
+        # Instrumentors read this on their first instrument() call, which comes
+        # after this method. An empty value counts as unset, as it does for
+        # the instrumentations.
+        if not environ.get(OTEL_SEMCONV_STABILITY_OPT_IN):
+            environ[OTEL_SEMCONV_STABILITY_OPT_IN] = _DEFAULT_SEMCONV_STABILITY_OPT_IN
 
         default_protocol = environ.setdefault(
             OTEL_EXPORTER_OTLP_PROTOCOL, _DEFAULT_PROTOCOL

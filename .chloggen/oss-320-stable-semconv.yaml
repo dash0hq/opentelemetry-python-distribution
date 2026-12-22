@@ -1,0 +1,44 @@
+# Use this template to create a changelog entry for release notes. Create one
+# with:
+#   go run go.opentelemetry.io/build-tools/chloggen@v0.30.0 new --config .chloggen/config.yaml --filename <slug>
+
+# One of 'breaking', 'deprecation', 'new_component', 'enhancement', 'bug_fix'.
+change_type: breaking
+
+# A single word describing the area of concern (e.g. distro, pyproto, exporter,
+# resource-detectors, deps, ci, release, docs).
+component: distro
+
+# A brief description of the change. Surround your text with quotes ("") if it
+# needs to start with a backtick (`).
+note: Emit the stable HTTP and database semantic conventions by default
+
+# One or more tracking issues related to the change. At least one is required.
+issues: [247]
+
+# (Optional) One or more lines of additional information to render under the
+# primary note. These lines are padded with 2 spaces and inserted directly into
+# the document. Use pipe (|) for multiline entries.
+subtext: |
+  The distribution now sets ``OTEL_SEMCONV_STABILITY_OPT_IN=http,database``
+  when it is unset or empty, as the Dash0 Node.js distribution does.
+  HTTP spans carry ``http.request.method``, ``http.response.status_code``,
+  ``url.*``, ``server.*``, ``client.*`` and ``user_agent.original`` instead of
+  ``http.method``, ``http.status_code``, ``http.url``, ``http.target``,
+  ``http.host``, ``net.*`` and ``http.user_agent``. Database spans carry
+  ``db.system.name``, ``db.namespace`` and ``db.query.text`` instead of
+  ``db.system``, ``db.name`` and ``db.statement``.
+  ``http.server.duration`` and ``http.client.duration``, in milliseconds,
+  become ``http.server.request.duration`` and ``http.client.request.duration``,
+  in seconds, so update checks and dashboards that use the old metrics or a
+  millisecond threshold. A value you set in ``OTEL_SEMCONV_STABILITY_OPT_IN``
+  is kept, so set it to ``default`` to keep the previous conventions, and
+  include ``http,database`` in it to keep the stable ones.
+
+# If your change doesn't affect end users or the exported elements of any package,
+# you should instead start your pull request title with "chore" or use the "Skip
+# Changelog" label.
+# Optional: The change log or logs in which this entry should be included.
+# e.g. '[user]'. Include 'user' if the change is relevant to end users.
+# Default: '[user]'
+change_logs: []

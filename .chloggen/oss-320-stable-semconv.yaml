@@ -32,7 +32,8 @@ subtext: |
   become ``http.server.request.duration`` and ``http.client.request.duration``,
   in seconds, so update checks and dashboards that use the old metrics or a
   millisecond threshold. A value you set in ``OTEL_SEMCONV_STABILITY_OPT_IN``
-  is kept, so set it to ``default`` to keep the previous conventions.
+  is kept, so set it to ``default`` to keep the previous conventions, and
+  include ``http,database`` in it to keep the stable ones.
 
 # If your change doesn't affect end users or the exported elements of any package,
 # you should instead start your pull request title with "chore" or use the "Skip

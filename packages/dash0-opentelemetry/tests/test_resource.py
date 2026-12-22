@@ -23,6 +23,7 @@ from dash0.opentelemetry.resource import (
     service_metadata_from_pyproject,
 )
 from dash0.opentelemetry.version import __version__
+from opentelemetry.sdk.resources import OTELResourceDetector
 
 _POD_UID = "2edc9ee8-c9a2-4f3e-9f5e-1a2b3c4d5e6f"
 
@@ -253,6 +254,19 @@ def test_apply_respects_service_name_opt_out(monkeypatch):
     apply_detected_resource_attributes("9.9.9")
 
     assert OTEL_SERVICE_NAME not in os.environ
+
+
+@pytest.mark.parametrize("suffix", [",", ", , "])
+def test_merge_ignores_trailing_empty_attributes(monkeypatch, caplog, suffix):
+    monkeypatch.setenv(OTEL_RESOURCE_ATTRIBUTES, "deployment.environment=prod" + suffix)
+    monkeypatch.setattr(resource_module.sys, "argv", ["server.py"])
+
+    apply_detected_resource_attributes("9.9.9")
+
+    attributes = OTELResourceDetector().detect().attributes
+    assert attributes["deployment.environment"] == "prod"
+    assert attributes["telemetry.distro.version"] == "9.9.9"
+    assert "Invalid key value resource attribute pair" not in caplog.text
 
 
 def test_merge_does_not_override_existing_attribute(monkeypatch):

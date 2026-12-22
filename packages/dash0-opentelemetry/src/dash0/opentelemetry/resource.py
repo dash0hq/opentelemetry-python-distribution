@@ -413,7 +413,9 @@ def _merge_into_resource_attributes(attributes):
     ]
     if not additions:
         return
-    parts = [existing] if existing.strip() else []
+    parts = existing.split(",")
+    while parts and not parts[-1].strip():
+        parts.pop()
     parts.extend(additions)
     environ[OTEL_RESOURCE_ATTRIBUTES] = ",".join(parts)
 

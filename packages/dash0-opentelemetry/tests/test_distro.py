@@ -17,6 +17,7 @@ from dash0.opentelemetry._environment_variables import (
     OTEL_LOGS_EXPORTER,
     OTEL_METRICS_EXPORTER,
     OTEL_SDK_DISABLED,
+    OTEL_SEMCONV_STABILITY_OPT_IN,
     OTEL_TRACES_EXPORTER,
     OTEL_TRACES_SAMPLER,
 )
@@ -38,6 +39,7 @@ _MANAGED_VARS = (
     OTEL_EXPORTER_OTLP_LOGS_ENDPOINT,
     OTEL_SDK_DISABLED,
     OTEL_TRACES_SAMPLER,
+    OTEL_SEMCONV_STABILITY_OPT_IN,
 )
 
 
@@ -293,6 +295,26 @@ def test_configure_does_not_override_explicit_configuration(monkeypatch):
     Dash0Distro().configure()
 
     assert os.environ[OTEL_TRACES_EXPORTER] == "console"
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_configure_defaults_to_stable_http_and_database_semconv(value, monkeypatch):
+    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
+    if value is not None:
+        monkeypatch.setenv(OTEL_SEMCONV_STABILITY_OPT_IN, value)
+
+    Dash0Distro().configure()
+
+    assert os.environ[OTEL_SEMCONV_STABILITY_OPT_IN] == "http,database"
+
+
+def test_configure_keeps_the_semconv_opt_in_the_user_sets(monkeypatch):
+    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
+    monkeypatch.setenv(OTEL_SEMCONV_STABILITY_OPT_IN, "http/dup")
+
+    Dash0Distro().configure()
+
+    assert os.environ[OTEL_SEMCONV_STABILITY_OPT_IN] == "http/dup"
 
 
 @pytest.mark.parametrize("enabled", [True, False])

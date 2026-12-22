@@ -19,7 +19,7 @@ def read_item(item_id: int) -> Response:
 
 def main() -> None:
     with app.test_client() as client:
-        response = client.get("/items/7")
+        response = client.get("/items/7", headers={"User-Agent": "dash0-e2e-flask/1.0"})
         assert response.status_code == 200, response.status_code
         assert response.get_json() == {"id": 7, "name": "widget"}
 

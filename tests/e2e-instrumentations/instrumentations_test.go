@@ -63,11 +63,13 @@ func TestFlask(t *testing.T) {
 
 	assert.Equal(t, []string{"GET /items/<int:item_id>"}, server.Names(),
 		"the server span is not named after the route template")
-	assert.Positive(t, server.WithSpanAttributeValue("http.method", "GET").Len(),
-		"the server span carries no http.method")
+	assert.Positive(t, server.WithSpanAttributeValue("http.request.method", "GET").Len(),
+		"the server span carries no http.request.method")
 	assert.Positive(t, server.WithSpanAttributeValue("http.route", "/items/<int:item_id>").Len(),
 		"the server span carries no http.route")
-	assertIntSpanAttribute(t, server.Spans(), "http.status_code", 200)
+	assert.Positive(t, server.WithSpanAttributeValue("user_agent.original", "dash0-e2e-flask/1.0").Len(),
+		"the server span carries no user_agent.original")
+	assertIntSpanAttribute(t, server.Spans(), "http.response.status_code", 200)
 	assertServiceName(t, sink)
 }
 
@@ -86,11 +88,11 @@ func TestRequests(t *testing.T) {
 
 	assert.Equal(t, []string{"GET"}, client.Names(),
 		"the client span is not named after the method")
-	assert.Positive(t, client.WithSpanAttributeValue("http.method", "GET").Len(),
-		"the client span carries no http.method")
-	assert.Positive(t, client.WithSpanAttribute("http.url").Len(),
-		"the client span carries no http.url")
-	assertIntSpanAttribute(t, client.Spans(), "http.status_code", 200)
+	assert.Positive(t, client.WithSpanAttributeValue("http.request.method", "GET").Len(),
+		"the client span carries no http.request.method")
+	assert.Positive(t, client.WithSpanAttribute("url.full").Len(),
+		"the client span carries no url.full")
+	assertIntSpanAttribute(t, client.Spans(), "http.response.status_code", 200)
 	assertServiceName(t, sink)
 }
 
@@ -113,10 +115,10 @@ func TestSQLite3(t *testing.T) {
 
 	assert.ElementsMatch(t, []string{"CREATE", "INSERT", "SELECT"}, client.Names(),
 		"the statement spans are not named after the operation")
-	assert.Equal(t, 3, client.WithSpanAttributeValue("db.system", "sqlite").Len(),
-		"not every statement span carries db.system=sqlite")
-	assert.Equal(t, 3, client.WithSpanAttribute("db.statement").Len(),
-		"not every statement span carries db.statement")
+	assert.Equal(t, 3, client.WithSpanAttributeValue("db.system.name", "sqlite").Len(),
+		"not every statement span carries db.system.name=sqlite")
+	assert.Equal(t, 3, client.WithSpanAttribute("db.query.text").Len(),
+		"not every statement span carries db.query.text")
 	assertServiceName(t, sink)
 }
 
@@ -202,8 +204,8 @@ func TestInjectedTreeWithWrapt2(t *testing.T) {
 	statements := traces.WithKind(tracepb.Span_SPAN_KIND_CLIENT)
 	assert.ElementsMatch(t, []string{"CREATE", "INSERT", "SELECT"}, statements.Names(),
 		"the statement spans are not named after the operation")
-	assert.Equal(t, 3, statements.WithSpanAttributeValue("db.system", "sqlite").Len(),
-		"not every statement span carries db.system=sqlite")
+	assert.Equal(t, 3, statements.WithSpanAttributeValue("db.system.name", "sqlite").Len(),
+		"not every statement span carries db.system.name=sqlite")
 
 	for _, statement := range statements.Spans() {
 		assert.Equal(t, invocation[0].Span.GetSpanId(), statement.Span.GetParentSpanId(),
@@ -218,7 +220,7 @@ func TestInjectedTreeWithWrapt2(t *testing.T) {
 //
 // The sink's own WithSpanAttributeValue compares the rendered string, so the
 // integer 200 and the string "200" satisfy it equally. The semantic
-// conventions define http.status_code as an integer, and a release that
+// conventions define http.response.status_code as an integer, and a release that
 // started emitting it as a string would be a conformance regression that
 // pinning the shape of the telemetry is supposed to catch, so the comparison
 // has to reach the typed value.

@@ -95,10 +95,49 @@ class TestMarker(TestCase):
         self.assertTrue(Marker('sys_platform >= "linux"').evaluate(env))
         self.assertFalse(Marker('sys_platform >= "a"').evaluate(env))
 
+    def test_legacy_variable_names(self):
+        """packaging still accepts the legacy dotted marker variable names
+        used by pre-PEP 508 metadata (for example "os.name") and maps them to
+        the modern underscore names, so the marker compares against the values
+        in default_environment()."""
+        env = {
+            "os_name": "posix",
+            "sys_platform": "linux",
+            "platform_version": "6.0",
+            "platform_machine": "x86_64",
+            "platform_python_implementation": "CPython",
+        }
+        cases = (
+            ("os.name", "os_name", "posix"),
+            ("sys.platform", "sys_platform", "linux"),
+            ("platform.version", "platform_version", "6.0"),
+            ("platform.machine", "platform_machine", "x86_64"),
+            (
+                "platform.python_implementation",
+                "platform_python_implementation",
+                "CPython",
+            ),
+            (
+                "python_implementation",
+                "platform_python_implementation",
+                "CPython",
+            ),
+        )
+        for legacy, modern, value in cases:
+            marker = Marker(f'{legacy} == "{value}"')
+            self.assertEqual(str(marker), f'{modern} == "{value}"')
+            self.assertTrue(marker.evaluate(env))
+            self.assertFalse(marker.evaluate({**env, modern: "other"}))
+
     def test_invalid_marker(self):
         """PEP 508 -- a malformed marker, or one referencing a variable not in
         the defined env_var set, is rejected with InvalidMarker."""
-        for value in ('extra = "x"', "extra ==", 'unknown_var == "x"'):
+        for value in (
+            'extra = "x"',
+            "extra ==",
+            'unknown_var == "x"',
+            'python.version == "3"',
+        ):
             with self.assertRaises(InvalidMarker):
                 Marker(value)
 

@@ -71,6 +71,17 @@ _VARIABLES = frozenset(
     }
 )
 
+# Legacy marker variable spellings from pre-PEP 508 metadata, mapped to the
+# modern names that default_environment() provides (see packaging.markers).
+_LEGACY_VARIABLES = {
+    "os.name": "os_name",
+    "sys.platform": "sys_platform",
+    "platform.version": "platform_version",
+    "platform.machine": "platform_machine",
+    "platform.python_implementation": "platform_python_implementation",
+    "python_implementation": "platform_python_implementation",
+}
+
 _MARKERS_REQUIRING_VERSION = frozenset(
     {
         "python_full_version",
@@ -266,11 +277,12 @@ class _Parser:
         if token[0] == "STR":
             return ("str", token[1])
         if token[0] == "VAR":
-            if token[1] not in _VARIABLES:
+            name = _LEGACY_VARIABLES.get(token[1], token[1])
+            if name not in _VARIABLES:
                 raise InvalidMarker(
                     f"Unknown marker variable {token[1]!r}: {self._marker!r}"
                 )
-            return ("var", token[1])
+            return ("var", name)
         raise InvalidMarker(f"Expected value in marker: {self._marker!r}")
 
 

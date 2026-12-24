@@ -57,6 +57,16 @@ class TestRequirement(TestCase):
         self.assertTrue(req.marker.evaluate({"extra": "instruments"}))
         self.assertFalse(req.marker.evaluate({"extra": "other"}))
 
+    def test_marker_with_legacy_variable_name(self):
+        """Older metadata can spell marker variables with dots ("os.name").
+        packaging maps them to the modern names; the requirement must parse
+        and evaluate against the modern environment key."""
+        req = Requirement('somepkg>=1.0; os.name == "posix"')
+        self.assertIsNotNone(req.marker)
+        self.assertTrue(req.marker.evaluate({"os_name": "posix"}))
+        self.assertFalse(req.marker.evaluate({"os_name": "nt"}))
+        self.assertEqual(str(req), 'somepkg>=1.0; os_name == "posix"')
+
     def test_str_roundtrip(self):
         """PEP 508 -- a parsed requirement renders back to its canonical
         string form (name + specifier + "; " + marker)."""

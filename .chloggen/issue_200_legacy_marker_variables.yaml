@@ -1,0 +1,17 @@
+change_type: bug_fix
+
+component: injector
+
+note: Accept the legacy dotted environment marker variable names in vendored requirement markers
+
+issues: [200]
+
+subtext: |
+  Metadata written by older tooling can spell marker variables with dots, such
+  as ``os.name``, ``sys.platform``, ``platform.version``, ``platform.machine``,
+  ``platform.python_implementation`` and ``python_implementation``. The
+  vendored marker parser now maps them to their modern underscore names (as
+  ``packaging`` does) instead of raising ``InvalidMarker``, which made the
+  injector warn and skip the requirement during dependency conflict checks.
+
+change_logs: []

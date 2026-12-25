@@ -145,7 +145,11 @@ def _create_otlp_http_span_exporter(
     match config.encoding:
         case None | OtlpHttpEncoding.protobuf:
             _warn_unsupported_otlp_size_limits(
-                "otlp_http", "spans", config.max_request_size, config.max_response_size, max_request_size_supported=False
+                "otlp_http",
+                "spans",
+                config.max_request_size,
+                config.max_response_size,
+                max_request_size_supported=False,
             )
             try:
                 # pylint: disable=import-outside-toplevel,no-name-in-module

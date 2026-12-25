@@ -1,4 +1,4 @@
-repository = https://github.com/dash0hq/opentelemetry-python
+repository = https://github.com/Beehtrix/opentelemetry-python
 branch = dash0-v1.46.1
-commit = 891cdf77eaab1587a53dd088f9fe4dee374ac7f3
+commit = 0425d450621fc4f9a1af4962e40e0df72f27599b
 source = opentelemetry-configuration/src/opentelemetry/configuration

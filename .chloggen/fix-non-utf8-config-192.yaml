@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: configuration
+note: Report a non-UTF-8 configuration file as ConfigurationError instead of raising UnicodeDecodeError
+issues: [192]

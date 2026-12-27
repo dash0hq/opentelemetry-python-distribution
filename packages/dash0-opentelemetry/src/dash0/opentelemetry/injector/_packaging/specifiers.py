@@ -11,7 +11,7 @@ testing whether a version satisfies it via :meth:`SpecifierSet.contains` and
 
 from __future__ import annotations
 
-from itertools import takewhile
+from re import compile as re_compile
 from typing import Iterable, Iterator, List, Optional, Tuple, Union
 
 from dash0.opentelemetry.injector._packaging.version import (
@@ -43,36 +43,24 @@ def _canonical_public(item: Union[str, Version]) -> str:
     return version.public
 
 
+# A release segment with a pre-release suffix attached, e.g. the "4rc1" in
+# "1.4rc1" or the "4a1" in "1.4a1". This is packaging's anchored pattern, so
+# spellings it leaves whole (such as the "0pre1" in "1.0pre1") stay one
+# component instead of being cut at the first "a", "b", "c" or "r".
+_SUFFIX_REGEX = re_compile(r"^([0-9]+)((?:a|b|c|rc)[0-9]+)$")
+
+
 def _version_split(version: str) -> List[str]:
     result: List[str] = []
     epoch, _, rest = version.rpartition("!")
     result.append(epoch or "0")
     for item in rest.split("."):
-        # Split a trailing pre-release attached to a numeric segment, e.g. the
-        # "1a1" in "1.1a1" becomes the two components "1" and "a1".
-        index = len(item)
-        for pos, char in enumerate(item):
-            if char in "abcr":
-                index = pos
-                break
-        if 0 < index < len(item):
-            result.append(item[:index])
-            result.append(item[index:])
+        match = _SUFFIX_REGEX.search(item)
+        if match:
+            result.extend(match.groups())
         else:
             result.append(item)
     return result
-
-
-def _version_join(components: List[str]) -> str:
-    epoch, *rest = components
-    return f"{epoch}!{'.'.join(rest)}"
-
-
-def _is_not_suffix(segment: str) -> bool:
-    return not any(
-        segment.startswith(prefix)
-        for prefix in ("dev", "a", "b", "rc", "post")
-    )
 
 
 def _numeric_prefix_len(split: List[str]) -> int:
@@ -199,13 +187,22 @@ class Specifier:
         return self._spec == other._spec
 
     def _compare_compatible(self, prospective: Version, spec: str) -> bool:
-        prefix = _version_join(
-            list(takewhile(_is_not_suffix, _version_split(spec)))[:-1]
+        # ~=V is >=V and every release that shares V's release prefix, below
+        # the .dev0 of the next prefix: ~=1.4.5 is >=1.4.5 and <1.5.dev0. The
+        # prefix comes from the release segments alone, so a pre-release or
+        # post-release spelling such as 1.0pre1, 1.0c3 or 1.0r1 lowers the
+        # bound without changing the prefix.
+        spec_version = Version(spec)
+        prefix = spec_version.release[:-1]
+        next_release = ".".join(
+            str(part) for part in (*prefix[:-1], prefix[-1] + 1)
         )
-        prefix += ".*"
+        if spec_version.epoch:
+            next_release = f"{spec_version.epoch}!{next_release}"
+        upper = Version(f"{next_release}.dev0")
         return self._compare_greater_than_equal(
             prospective, spec
-        ) and self._compare_equal(prospective, prefix)
+        ) and Version(prospective.public) < upper
 
     @staticmethod
     def _compare_equal(prospective: Version, spec: str) -> bool:

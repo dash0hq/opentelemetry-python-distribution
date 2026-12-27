@@ -361,9 +361,20 @@ def _check_dependency_version_conflict(req_string, version_conflicts):
                 req_string, type(e).__name__, e))
         return
 
-    # Skip extras/markers for simplicity in conflict detection
-    if req.marker and not req.marker.evaluate():
-        return
+    # Skip extras/markers for simplicity in conflict detection. A marker that
+    # cannot be evaluated leaves the requirement unverifiable, like an
+    # unparsable line: warn about it and skip the requirement instead of
+    # letting the exception deactivate the whole distribution.
+    if req.marker:
+        try:
+            if not req.marker.evaluate():
+                return
+        except Exception as e:
+            _log_warn(
+                "cannot evaluate the marker of requirement '{}' from "
+                "all-dependencies.txt; skipping its dependency-conflict check: "
+                "{}: {}".format(req_string, type(e).__name__, e))
+            return
 
     if req.name == "pip":
         # A lot of applications depend on pip implicitly, without actually importing it, ignore pip for the dependency
@@ -405,8 +416,20 @@ def _check_dependency_version_conflict(req_string, version_conflicts):
 
     # Check if installed version satisfies the requirement. Use
     # SpecifierSet.contains() rather than the `in` operator: the vendored
-    # _packaging specifiers deliberately do not implement __contains__.
-    if req.specifier and not req.specifier.contains(installed_version):
+    # _packaging specifiers deliberately do not implement __contains__. A
+    # specifier that cannot be evaluated is warned about and skipped, like an
+    # unparsable line, rather than escaping out of import_distro().
+    try:
+        conflict = bool(req.specifier) and not req.specifier.contains(
+            installed_version
+        )
+    except Exception as e:
+        _log_warn(
+            "cannot evaluate the version specifier of requirement '{}' from "
+            "all-dependencies.txt; skipping its dependency-conflict check: "
+            "{}: {}".format(req_string, type(e).__name__, e))
+        return
+    if conflict:
         _log_debug("adding version conflict for {}".format(req.name))
         version_conflicts[req.name] = {
             "version_required": str(req.specifier),

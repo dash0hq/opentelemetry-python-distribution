@@ -1602,6 +1602,42 @@ class TestUnreadableInputIsSkipped(unittest.TestCase):
         self.assertNotIn("cannot auto-instrument", output)
         self.assertTrue(initialize.called)
 
+    def test_a_compatible_release_suffix_spelling_is_checked_not_raised(self):
+        """~=1.0pre1 (= 1.0rc1) is satisfied by 1.0.5. The old release
+        splitting raised InvalidVersion here, which reached the module-level
+        handler and deactivated auto-instrumentation for the whole process."""
+        output, initialize = self.run_script(
+            manifest="alpha ~=1.0pre1\n", installed_version="1.0.5"
+        )
+        self.assertNotIn("cannot auto-instrument", output)
+        self.assertNotIn("unexpected error", output)
+        self.assertTrue(initialize.called)
+
+    def test_an_unevaluable_specifier_is_skipped_not_raised(self):
+        """An exception from specifier evaluation leaves that requirement
+        unverifiable; like a parse failure it is warned about and skipped
+        instead of deactivating the distribution."""
+        with patch(
+            "dash0.opentelemetry.injector._packaging.specifiers.SpecifierSet.contains",
+            side_effect=RuntimeError("boom"),
+        ):
+            output, initialize = self.run_script(manifest="alpha >=2.0\n")
+        self.assertIn("cannot evaluate the version specifier", output)
+        self.assertNotIn("cannot auto-instrument", output)
+        self.assertTrue(initialize.called)
+
+    def test_an_unevaluable_marker_is_skipped_not_raised(self):
+        with patch(
+            "dash0.opentelemetry.injector._packaging.markers.Marker.evaluate",
+            side_effect=RuntimeError("boom"),
+        ):
+            output, initialize = self.run_script(
+                manifest="alpha >=2.0; python_version >= '3.8'\n"
+            )
+        self.assertIn("cannot evaluate the marker", output)
+        self.assertNotIn("cannot auto-instrument", output)
+        self.assertTrue(initialize.called)
+
 
 class TestEveryDependencyConflictIsReported(unittest.TestCase):
     """The operator has to fix all of them before the process will instrument,

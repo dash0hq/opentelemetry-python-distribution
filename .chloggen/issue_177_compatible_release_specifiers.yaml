@@ -1,0 +1,19 @@
+change_type: bug_fix
+
+component: injector
+
+note: Fix ~= specifiers with non-canonical pre-release and post-release spellings in the vendored specifier parser
+
+issues: [177]
+
+subtext: |
+  The vendored specifier parser split a release segment at the first "a",
+  "b", "c" or "r" character, so ``~=1.0pre1`` raised ``InvalidVersion`` while
+  evaluating the requirement and ``~=1.0.0c3`` or ``~=1.0r1`` compared
+  against the wrong release prefix. ``~=`` now takes its prefix from the
+  release segments as ``packaging`` does, the splitter only splits the
+  pre-release suffixes ``packaging`` splits, and a marker or specifier that
+  cannot be evaluated skips that manifest line with a warning instead of
+  deactivating auto-instrumentation.
+
+change_logs: []

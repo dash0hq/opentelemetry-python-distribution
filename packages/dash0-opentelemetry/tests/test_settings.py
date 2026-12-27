@@ -89,6 +89,37 @@ def test_gate_disabled_without_endpoint():
     assert DASH0_OTEL_COLLECTOR_BASE_URL in reason
 
 
+@pytest.mark.parametrize("value", [" ", "\t\n", " \n "])
+def test_gate_disabled_by_a_whitespace_only_base_url(monkeypatch, value):
+    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, value)
+
+    enabled, reason = evaluate_gate()
+
+    assert enabled is False
+    assert reason == f"{DASH0_OTEL_COLLECTOR_BASE_URL} is not set"
+
+
+def test_gate_disabled_by_a_whitespace_only_base_url_even_with_an_override(
+    monkeypatch,
+):
+    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "   ")
+    monkeypatch.setenv(OTEL_EXPORTER_OTLP_ENDPOINT, "http://collector:4318")
+
+    enabled, reason = evaluate_gate()
+
+    assert enabled is False
+    assert reason == f"{DASH0_OTEL_COLLECTOR_BASE_URL} is not set"
+
+
+def test_gate_enabled_by_a_base_url_padded_with_whitespace(monkeypatch):
+    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, " http://collector:4318 ")
+
+    enabled, reason = evaluate_gate()
+
+    assert enabled is True
+    assert reason is None
+
+
 def test_gate_disabled_by_an_endpoint_urlparse_rejects(monkeypatch):
     monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://[::1:4318")
 

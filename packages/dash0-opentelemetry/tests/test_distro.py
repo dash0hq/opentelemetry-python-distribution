@@ -1,3 +1,4 @@
+import logging
 import os
 
 import pytest
@@ -57,6 +58,15 @@ def _clean_env(monkeypatch):
     monkeypatch.setenv("OTEL_RESOURCE_ATTRIBUTES", "")
 
 
+def _warnings(caplog):
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "dash0.opentelemetry.distro"
+        and record.levelno == logging.WARNING
+    ]
+
+
 def test_configure_enabled_defaults_to_pyproto_http(monkeypatch):
     monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
 
@@ -72,6 +82,47 @@ def test_configure_enabled_defaults_to_pyproto_http(monkeypatch):
     assert OTEL_EXPORTER_OTLP_TRACES_ENDPOINT not in os.environ
     assert OTEL_EXPORTER_OTLP_METRICS_ENDPOINT not in os.environ
     assert OTEL_EXPORTER_OTLP_LOGS_ENDPOINT not in os.environ
+
+
+def test_configure_strips_the_collector_base_url(monkeypatch):
+    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, " http://collector:4317\n")
+
+    Dash0Distro().configure()
+
+    # The stripped gRPC-port URL reaches the shared endpoint, so the port
+    # derivation sees it and moves the HTTP signals to the HTTP port.
+    assert os.environ[OTEL_EXPORTER_OTLP_ENDPOINT] == "http://collector:4317"
+    assert (
+        os.environ[OTEL_EXPORTER_OTLP_TRACES_ENDPOINT]
+        == "http://collector:4318/v1/traces"
+    )
+    assert (
+        os.environ[OTEL_EXPORTER_OTLP_METRICS_ENDPOINT]
+        == "http://collector:4318/v1/metrics"
+    )
+    assert (
+        os.environ[OTEL_EXPORTER_OTLP_LOGS_ENDPOINT] == "http://collector:4318/v1/logs"
+    )
+
+
+def test_configure_warns_when_the_base_url_has_no_scheme(monkeypatch, caplog):
+    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "collector:4318")
+
+    Dash0Distro().configure()
+
+    assert os.environ[OTEL_EXPORTER_OTLP_ENDPOINT] == "collector:4318"
+    assert _warnings(caplog) == [
+        "dash0: DASH0_OTEL_COLLECTOR_BASE_URL='collector:4318' has no scheme;"
+        " an OTLP/HTTP exporter needs one, for example https://"
+    ]
+
+
+def test_configure_does_not_warn_when_the_base_url_has_a_scheme(monkeypatch, caplog):
+    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
+
+    Dash0Distro().configure()
+
+    assert _warnings(caplog) == []
 
 
 def test_configure_selects_pyproto_grpc_for_grpc_protocol(monkeypatch):

@@ -108,7 +108,7 @@ Without it the distribution would find no collector base URL, set `OTEL_SDK_DISA
 
 `Dash0Distro._configure` in `distro.py`, once the SDK loads, fills in the standard variable from the Dash0 one:
 
-- `OTEL_EXPORTER_OTLP_ENDPOINT` is defaulted to the value of `DASH0_OTEL_COLLECTOR_BASE_URL`, with `setdefault`, so an endpoint you set yourself is never replaced.
+- `OTEL_EXPORTER_OTLP_ENDPOINT` is defaulted to `DASH0_OTEL_COLLECTOR_BASE_URL` with surrounding whitespace stripped, with `setdefault`, so an endpoint you set yourself is never replaced.
 
 This is what lets a deployment configured only with `DASH0_OTEL_COLLECTOR_BASE_URL` point its exporters somewhere.
 

@@ -1,0 +1,18 @@
+change_type: bug_fix
+
+component: distro
+
+note: Strip surrounding whitespace from the collector base URL and warn when it has no scheme
+
+issues: [188]
+
+subtext: |
+  ``DASH0_OTEL_COLLECTOR_BASE_URL`` with leading or trailing whitespace, as a
+  Kubernetes ``configMapKeyRef`` can produce, passed the enablement gate and
+  was copied verbatim to ``OTEL_EXPORTER_OTLP_ENDPOINT``. The whitespace broke
+  the per-signal endpoint derivation, so the HTTP exporter failed on every
+  batch. The value is now stripped in the gate and before it is written to
+  ``OTEL_EXPORTER_OTLP_ENDPOINT``; a whitespace-only value counts as unset, and
+  a value with no scheme logs a warning.
+
+change_logs: []

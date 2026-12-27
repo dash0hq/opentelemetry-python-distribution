@@ -72,6 +72,9 @@ def evaluate_gate():
 
     ``reason`` is a human-readable explanation when disabled, else ``None``.
 
+    Whitespace around the collector base URL is ignored, and a value holding
+    only whitespace counts as unset.
+
     Besides the kill switch and the required base URL, the gate checks that
     every endpoint the SDK will export to parses, and counts one ``urlparse``
     rejects as no endpoint at all:
@@ -87,7 +90,7 @@ def evaluate_gate():
     """
     if is_true(environ.get(DASH0_DISABLE)):
         return False, f"{DASH0_DISABLE} is set to true"
-    base_url = environ.get(DASH0_OTEL_COLLECTOR_BASE_URL)
+    base_url = environ.get(DASH0_OTEL_COLLECTOR_BASE_URL, "").strip()
     if not base_url:
         return False, f"{DASH0_OTEL_COLLECTOR_BASE_URL} is not set"
     if declarative_config_in_effect():

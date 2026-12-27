@@ -49,7 +49,7 @@ A problem in one foreign package, or in one line of the manifest, makes that one
 It never deactivates the distribution on its own.
 
 A distribution whose `METADATA` cannot be decoded is skipped, with a warning naming its install directory, and the scan continues with the rest.
-A manifest line that is not a parseable requirement is skipped with a warning, as is a package whose installed version cannot be read or does not parse as PEP 440.
+A manifest line that is not a parseable requirement is skipped with a warning, as is a package whose installed version cannot be read or does not parse as PEP 440, or a requirement whose marker or version specifier cannot be evaluated.
 Only a manifest that cannot be read or decoded at all deactivates the distribution, because without it no conflict check is possible.
 
 ### Dependency conflict check

@@ -31,6 +31,25 @@ class TestSpecifierSet(TestCase):
         self.assertTrue(spec.contains("1.4.5"))
         self.assertFalse(spec.contains("2.0"))
 
+    def test_compatible_release_suffix_spellings(self):
+        """PEP 440, Compatible release: "~= V.N ... is approximately
+        equivalent to >= V.N, == V.*". The release prefix comes from the
+        release segments alone, so a pre-release or post-release spelling
+        attached to a release segment ("pre1" = rc1, "c3" = rc3, "r1" =
+        post1) lowers the bound without shortening the prefix or making the
+        specifier invalid; packaging 26.4 accepts the same versions."""
+        self.assertTrue(Specifier("~=1.0pre1").contains("1.0.5"))
+        self.assertTrue(Specifier("~=1.0.0pre1").contains("1.0.0"))
+        self.assertTrue(Specifier("~=1.0.0c3").contains("1.0.5"))
+        self.assertTrue(Specifier("~=1.0c3").contains("1.5"))
+        self.assertTrue(Specifier("~=1.0r1").contains("1.2.3"))
+        self.assertTrue(Specifier("~=1.0.0r1").contains("1.0.5"))
+        self.assertTrue(Specifier("~=1.0.1c3").contains("1.0.9"))
+        self.assertFalse(Specifier("~=1.0pre1").contains("2.0"))
+        self.assertFalse(Specifier("~=1.0.0c3").contains("1.1"))
+        self.assertFalse(Specifier("~=1.0r1").contains("2.0"))
+        self.assertFalse(Specifier("~=1.0.1c3").contains("1.1"))
+
     def test_wildcard_equal(self):
         """PEP 440, Version matching: "Prefix matching may be requested instead
         of strict comparison, by appending a trailing .* to the version

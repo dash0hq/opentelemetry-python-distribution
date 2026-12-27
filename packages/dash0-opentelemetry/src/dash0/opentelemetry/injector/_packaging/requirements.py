@@ -70,6 +70,12 @@ class Requirement:
         if remainder.startswith("@"):
             self.url = remainder[1:].strip()
             remainder = ""
+        elif remainder.startswith("(") and remainder.endswith(")"):
+            # PEP 508 allows the whole version specifier to be wrapped in
+            # parentheses, as in "botocore (<1.45.0,>=1.44.13)". Unwrap one
+            # pair; nested or unbalanced parentheses are left for SpecifierSet
+            # to reject.
+            remainder = remainder[1:-1].strip()
 
         try:
             self.specifier: SpecifierSet = SpecifierSet(remainder)

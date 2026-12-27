@@ -1669,6 +1669,15 @@ class TestEveryDependencyConflictIsReported(unittest.TestCase):
         self.assertNotIn("alpha", output)
         self.assertIn("beta (requires >=3.0, found 2.0)", output)
 
+    def test_parenthesized_specifier_is_checked(self):
+        """pipdeptree writes the specifier in parentheses, as in
+        "botocore (<1.45.0,>=1.44.13)"; the conflict must still be found."""
+        output = self.run_script_with_manifest(
+            "botocore (<1.45.0,>=1.44.13)\n", {"botocore": "1.45.0"}
+        )
+        self.assertNotIn("cannot parse requirement", output)
+        self.assertIn("botocore (requires <1.45.0,>=1.44.13, found 1.45.0)", output)
+
     def test_a_missing_package_is_reported_alongside_a_conflict(self):
         """A conflict earlier in the manifest used to stop the scan before the
         missing package was ever looked up."""

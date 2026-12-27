@@ -47,6 +47,10 @@ So the distribution checks each endpoint an exporter will read, and disables its
 
 No endpoint is checked while a [configuration file](#configuration-file) is in effect, because the SDK builds its exporters from the file and reads none of these variables.
 
+Surrounding whitespace in `DASH0_OTEL_COLLECTOR_BASE_URL` is stripped before the check and before the value is copied to `OTEL_EXPORTER_OTLP_ENDPOINT`, so a trailing newline or spaces, as a Kubernetes `configMapKeyRef` can add, do not reach the exporters.
+A value that is only whitespace counts as unset.
+A value without a scheme, such as `collector:4318`, is passed through as written and logs a warning: OTLP/gRPC accepts a `host:port` target, while the OTLP/HTTP exporter needs a scheme.
+
 An endpoint that passes this check can still fail when the SDK is configured, such as a gRPC endpoint with a non-numeric port.
 In that case the distribution logs the error, shuts down the providers the SDK had already set up and loads no instrumentor, so it sends no telemetry.
 The application keeps running.

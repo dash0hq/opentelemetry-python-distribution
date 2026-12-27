@@ -194,10 +194,15 @@ class Dash0Distro(BaseDistro):
         default_protocol = environ.setdefault(
             OTEL_EXPORTER_OTLP_PROTOCOL, _DEFAULT_PROTOCOL
         )
-        environ.setdefault(
-            OTEL_EXPORTER_OTLP_ENDPOINT,
-            environ[DASH0_OTEL_COLLECTOR_BASE_URL],
-        )
+        base_url = environ[DASH0_OTEL_COLLECTOR_BASE_URL].strip()
+        if "://" not in base_url:
+            _logger.warning(
+                "dash0: %s=%r has no scheme; an OTLP/HTTP exporter needs one,"
+                " for example https://",
+                DASH0_OTEL_COLLECTOR_BASE_URL,
+                base_url,
+            )
+        environ.setdefault(OTEL_EXPORTER_OTLP_ENDPOINT, base_url)
         # The effective shared endpoint (a user-set value is honored above), used
         # to derive per-signal endpoints when signals resolve to different OTLP
         # transports.

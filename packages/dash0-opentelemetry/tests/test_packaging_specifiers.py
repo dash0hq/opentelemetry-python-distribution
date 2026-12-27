@@ -107,6 +107,30 @@ class TestSpecifierSet(TestCase):
             with self.assertRaises(InvalidSpecifier):
                 Specifier(value)
 
+    def test_ordered_specifier_rejects_local_version(self):
+        """PEP 440 -- a local version label is not allowed in ordered
+        comparison or compatible release clauses, and packaging rejects it."""
+        for value in (
+            ">=1.0+local",
+            ">1.0+local",
+            "<=1.0+local",
+            "<1.0+local",
+            "~=1.0+local",
+            ">=1.0a1+local",
+            "<=1!1.0+local",
+        ):
+            with self.assertRaises(InvalidSpecifier):
+                Specifier(value)
+        with self.assertRaises(InvalidSpecifier):
+            SpecifierSet(">=1.0+local,<2")
+
+    def test_equality_specifiers_keep_local_version(self):
+        """PEP 440 -- "==" and "!=" still accept a local version label."""
+        spec = SpecifierSet("==1.0+local")
+        self.assertTrue(spec.contains("1.0+local"))
+        self.assertFalse(spec.contains("1.0"))
+        self.assertTrue(SpecifierSet("!=1.0+local").contains("1.0"))
+
 
 if __name__ == "__main__":
     main()

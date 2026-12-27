@@ -1,0 +1,18 @@
+change_type: bug_fix
+
+component: injector
+
+note: Reject local version labels in ordered comparison and compatible release specifiers in the vendored specifier parser
+
+issues: [201]
+
+subtext: |
+  The vendored specifier parser accepted a local version label (``+local``)
+  with the ``<=``, ``>=``, ``<``, ``>`` and ``~=`` operators, while PEP 440
+  and ``packaging`` reject it with ``InvalidSpecifier``. A requirement that
+  ``packaging``-based tooling drops from the manifest was enforced by the
+  injector instead, which could produce a conflict verdict and deactivate the
+  distribution. Those operators now reject a local version label, while
+  ``==`` and ``!=`` keep accepting it.
+
+change_logs: []

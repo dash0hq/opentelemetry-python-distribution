@@ -150,6 +150,10 @@ class Specifier:
                 raise InvalidSpecifier(f"Invalid specifier: {spec!r}")
             if operator == "~=" and len(parsed.release) < 2:
                 raise InvalidSpecifier(f"Invalid specifier: {spec!r}")
+            # Ordered comparison and compatible release clauses do not allow
+            # a local version label.
+            if parsed.local is not None and operator not in ("==", "!="):
+                raise InvalidSpecifier(f"Invalid specifier: {spec!r}")
 
         self._spec: Tuple[str, str] = (operator, version)
         self._prereleases = prereleases

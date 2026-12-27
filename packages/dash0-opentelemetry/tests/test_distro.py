@@ -1,3 +1,4 @@
+import logging
 import os
 
 import pytest
@@ -284,6 +285,56 @@ def test_configure_falls_back_to_http_for_unsupported_protocol(monkeypatch):
     assert os.environ[OTEL_TRACES_EXPORTER] == "otlp_proto_http"
     assert os.environ[OTEL_METRICS_EXPORTER] == "otlp_proto_http"
     assert os.environ[OTEL_LOGS_EXPORTER] == "otlp_proto_http"
+
+
+def _warnings(caplog):
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno == logging.WARNING
+    ]
+
+
+def _unsupported_protocol_warning(exporter_variable):
+    return (
+        "dash0: unsupported OTLP protocol 'http/json' in"
+        f" {OTEL_EXPORTER_OTLP_PROTOCOL}; defaulting {exporter_variable} to"
+        " the 'otlp_proto_http' exporter"
+    )
+
+
+def test_configure_warns_when_defaulting_after_unsupported_protocol(
+    monkeypatch, caplog
+):
+    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
+    monkeypatch.setenv(OTEL_EXPORTER_OTLP_PROTOCOL, "http/json")
+
+    Dash0Distro().configure()
+
+    assert _warnings(caplog) == [
+        _unsupported_protocol_warning(exporter_variable)
+        for exporter_variable in (
+            OTEL_TRACES_EXPORTER,
+            OTEL_METRICS_EXPORTER,
+            OTEL_LOGS_EXPORTER,
+        )
+    ]
+
+
+def test_configure_does_not_announce_defaulting_a_user_set_exporter(
+    monkeypatch, caplog
+):
+    monkeypatch.setenv(DASH0_OTEL_COLLECTOR_BASE_URL, "http://collector:4318")
+    monkeypatch.setenv(OTEL_EXPORTER_OTLP_PROTOCOL, "http/json")
+    monkeypatch.setenv(OTEL_TRACES_EXPORTER, "otlp")
+
+    Dash0Distro().configure()
+
+    assert os.environ[OTEL_TRACES_EXPORTER] == "otlp"
+    assert _warnings(caplog) == [
+        _unsupported_protocol_warning(exporter_variable)
+        for exporter_variable in (OTEL_METRICS_EXPORTER, OTEL_LOGS_EXPORTER)
+    ]
 
 
 def test_configure_does_not_override_explicit_configuration(monkeypatch):

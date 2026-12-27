@@ -1,0 +1,16 @@
+change_type: bug_fix
+
+component: distro
+
+note: Only warn about defaulting an exporter after an unsupported OTLP protocol when the exporter variable is unset
+
+issues: [190]
+
+subtext: |
+  With an unsupported ``OTEL_EXPORTER_OTLP_PROTOCOL`` and an explicitly set
+  ``OTEL_<SIGNAL>_EXPORTER``, the distribution logged that it was defaulting
+  that exporter, which it never did: the variable kept the user's value and
+  the message pointed at the wrong variable. The warning is now logged only
+  for the signals whose exporter the distribution actually defaults.
+
+change_logs: []

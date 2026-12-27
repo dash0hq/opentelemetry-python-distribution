@@ -1,0 +1,17 @@
+change_type: bug_fix
+
+component: injector
+
+note: Accept parenthesized version specifiers in the vendored requirement parser
+
+issues: [178]
+
+subtext: |
+  Requirement lines can wrap the whole version specifier in parentheses, as
+  ``pipdeptree`` writes them (for example ``botocore (<1.45.0,>=1.44.13)``).
+  The vendored requirement parser now strips one matching pair of parentheses
+  around the specifier, as ``packaging`` does, instead of raising
+  ``InvalidRequirement`` and skipping the dependency-conflict check with a
+  warning on every process start.
+
+change_logs: []

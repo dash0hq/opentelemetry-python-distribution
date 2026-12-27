@@ -211,16 +211,20 @@ class Dash0Distro(BaseDistro):
             protocol = environ.get(protocol_variable, default_protocol)
             exporter = _PYPROTO_EXPORTERS_BY_PROTOCOL.get(protocol)
             if exporter is None:
-                _logger.warning(
-                    "dash0: unsupported OTLP protocol %r in %s; defaulting %s to"
-                    " the %r exporter",
-                    protocol,
-                    protocol_variable
-                    if protocol_variable in environ
-                    else OTEL_EXPORTER_OTLP_PROTOCOL,
-                    exporter_variable,
-                    _PYPROTO_EXPORTERS_BY_PROTOCOL[_DEFAULT_PROTOCOL],
-                )
+                # Only announce a fallback that is actually applied: a
+                # user-set exporter variable is left alone, and the SDK
+                # reports the unsupported protocol for it.
+                if exporter_variable not in environ:
+                    _logger.warning(
+                        "dash0: unsupported OTLP protocol %r in %s; defaulting %s to"
+                        " the %r exporter",
+                        protocol,
+                        protocol_variable
+                        if protocol_variable in environ
+                        else OTEL_EXPORTER_OTLP_PROTOCOL,
+                        exporter_variable,
+                        _PYPROTO_EXPORTERS_BY_PROTOCOL[_DEFAULT_PROTOCOL],
+                    )
                 protocol = _DEFAULT_PROTOCOL
                 exporter = _PYPROTO_EXPORTERS_BY_PROTOCOL[protocol]
             selected_exporter = environ.setdefault(exporter_variable, exporter)
